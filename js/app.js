@@ -446,7 +446,11 @@
       length = Math.min(length, blob.size - position);
       while (feito < length) {
         var pos = position + feito, n = Math.floor(pos / PEDACO), a = tem[n];
-        if (!a) { a = lePedaco(blob, n); guarda(n, a); }
+        if (!a) {
+          for (var t = 0; t < 3 && !(a && a.length); t++) { try { a = lePedaco(blob, n); } catch (e) { console.warn("Disco:", e); } }
+          if (!a || !a.length) break;
+          guarda(n, a);
+        }
         var de = pos - n * PEDACO, q = Math.min(length - feito, a.length - de);
         if (q <= 0) break;
         buffer.set(a.subarray(de, de + q), offset + feito);
@@ -1180,6 +1184,7 @@
     if (light) { opts.pcsx_rearmed_frameskip_type = "auto"; opts.pcsx_rearmed_spu_interpolation = "off"; }
     if (max) { opts.pcsx_rearmed_spu_reverb = "disabled"; opts.pcsx_rearmed_dithering = "disabled"; opts.pcsx_rearmed_icache_emulation = "disabled"; }
     opts.pcsx_rearmed_psxclock = clockInit();
+    if (compat()) { opts.pcsx_rearmed_frameskip_type = "disabled"; opts.pcsx_rearmed_icache_emulation = "enabled"; }
     // o EmulatorJS 4.2.3 ignora EJS_defaultOptions na primeira vez; assim as opções valem sempre
     e.getCoreSettings = function () { return Object.keys(opts).map(function (k) { return k + ' = "' + opts[k] + '"\n'; }).join(""); };
     GM.getRetroArchCfg = function () {
@@ -1254,7 +1259,11 @@
   var BIOS_SIZE = 524288, BIOS_NAMES = { hle: "HLE (embutida)", openbios: "OpenBIOS (código aberto)", local: "BIOS do meu console" };
   function biosMode() { var v = store("playweb.bios"); return BIOS_NAMES[v] ? v : "hle"; }
   function biosPrepare() {
-    var m = biosMode();
+    if (compat() && biosMode() === "hle") return dbGet("bios").then(function (b) { return !!b; }, function () { return false; })
+      .then(function (tem) { return biosAbre(tem ? "local" : "openbios"); });
+    return biosAbre(biosMode());
+  }
+  function biosAbre(m) {
     if (m === "local") return dbGet("bios").then(function (b) {
       if (!b) return { mode: "hle" };
       var n = String(b.name).toLowerCase();
@@ -1431,13 +1440,27 @@
   // Clock do processador do PS1 (o emulador gasta quase tudo nele). Em aparelho lento desce
   // um degrau por vez até o jogo andar na velocidade certa. "auto" é o original.
   var CLOCKS = ["auto", "50", "44", "38", "34", "30"], clockIdx = 0;
+  // Modo compatível (por jogo): ritmo original do processador, sem pular quadros e sem a BIOS HLE.
+  // Alguns jogos travam se o CD ou a BIOS respondem num tempo diferente do console.
+  function compat() {
+    var g = state.current; if (!g) return false;
+    var v = store("playweb.compat." + gameKey(g));
+    return v === null ? /tekken\W*(3|iii)\b/i.test(g.name) : v === "1";
+  }
+  function setCompat(on) {
+    store("playweb.compat." + gameKey(state.current), on ? "1" : "0");
+    store(clockKey(), "0");
+    store("playweb.autostart", gameKey(state.current));
+    return exitGame(on ? "Reabrindo no modo compatível…" : "Reabrindo no modo rápido…");
+  }
   function clockMode() { return store("playweb.clock") || "sozinho"; }
   function clockKey() { return "playweb.clk." + gameKey(state.current); }
+  function clockMin() { return compat() ? 1 : CLOCKS.length - 1; }     // até onde o automático pode baixar
   function clockInit() {
     var m = clockMode();
     if (m !== "sozinho") { clockIdx = Math.max(0, CLOCKS.indexOf(m)); return CLOCKS[clockIdx]; }
     // começa um degrau acima do último: se o aparelho estiver mais folgado, melhora
-    clockIdx = Math.max(0, Math.min(CLOCKS.length - 1, +store(clockKey()) || 0) - 1);
+    clockIdx = Math.max(0, Math.min(clockMin(), +store(clockKey()) || 0) - 1);
     return CLOCKS[clockIdx];
   }
   function setClock(i) {
@@ -1455,13 +1478,18 @@
     var el = $("fps");
     el.hidden = !showFps() || !!state.remote;
     if (state.remote) return;
-    var last = null, lastT = 0, lastB = 0, slow = 0, capped = 0, calm = performance.now() + 5000;
+    var last = null, lastT = 0, lastB = 0, slow = 0, capped = 0, parado = 0, calm = performance.now() + 5000;
     fpsTimer = setInterval(function () {
       if (!E.ready()) return;
       var n = 0; try { n = E.frames(); } catch (e) { return; }
       var t = performance.now(), b = busy;
       if (!state.remote) segueNativo();
       if (state.view !== "game" || document.hidden) { last = null; calm = Math.max(calm, t + 2000); return; }
+      if (last !== null && n === last) {
+        parado++;
+        if (!el.hidden) { el.textContent = "0 FPS · parado"; el.className = "fps bad"; }
+        if (parado === 5) toast(compat() ? "O emulador parou neste ponto do jogo." : "O emulador parou. Abra o Menu e troque o modo do jogo para compatível.", 8000);
+      } else parado = 0;
       if (last !== null && n > last) {
         var fps = (n - last) * 1000 / (t - lastT), ms = (b - lastB) / (n - last);
         if (!el.hidden) {
@@ -1474,8 +1502,8 @@
           if (slow >= 2 && resolucao() > 1) {
             store("playweb.res", "1"); fitPlayer(); slow = 0; calm = t + 1500;
             toast("O jogo ficou lento: voltei a imagem para 1x.", 3500);
-          } else if (slow >= 2 && clockMode() === "sozinho" && clockIdx < CLOCKS.length - 1) {
-            setClock(Math.min(CLOCKS.length - 1, clockIdx + (ms > 24 ? 2 : 1)));   // muito lento: dois degraus
+          } else if (slow >= 2 && clockMode() === "sozinho" && clockIdx < clockMin()) {
+            setClock(Math.min(clockMin(), clockIdx + (ms > 24 ? 2 : 1)));   // muito lento: dois degraus
             store(clockKey(), String(clockIdx));
             slow = 0; calm = t + 1500;
           }
@@ -1542,6 +1570,7 @@
     $("mar-state").textContent = margem() + "%"; $("mar-item").hidden = perfilId() !== "fire";
     $("touch-item").hidden = !TOUCH; $("full-item").hidden = TV_LIKE;
     $("clock-state").textContent = clockText();
+    $("compat-state").textContent = compat() ? "compatível" : "rápido"; $("compat-item").hidden = !!state.remote;
     $("crtf-state").textContent = crtForce() + "%";
     $("png-state").textContent = state.ownFilter ? "meu PNG" : "padrão";
     $("ana-state").textContent = state.analog ? "analógico" : "direcional";
@@ -1679,7 +1708,7 @@
     var act = menuItems()[state.menuFocus].getAttribute("data-act");
     var key = "state:" + state.biosMode + ":" + gameKey(state.current);
     if (act === "resume") return closeMenu();
-    if (state.remote && /^(save|load|turbo|restart|res|clock|disc|analog|invite|pair)$/.test(act)) { toast("Só quem criou a partida pode mudar isso", 2800); return; }
+    if (state.remote && /^(save|load|turbo|restart|res|clock|compat|disc|analog|invite|pair)$/.test(act)) { toast("Só quem criou a partida pode mudar isso", 2800); return; }
     if (act === "disc") {
       var nd = (gm().getCurrentDisk() + 1) % discCount;
       gm().setCurrentDisk(nd);
@@ -1713,6 +1742,7 @@
     }
     if (act === "restart") { E.restart(); closeMenu(); return; }
     if (act === "invite") { netInvite(); return; }
+    if (act === "compat") { setCompat(!compat()); return; }
     if (act === "clock") {
       var cm = ["sozinho"].concat(CLOCKS), ck = cm[(cm.indexOf(clockMode()) + 1) % cm.length];
       store("playweb.clock", ck);

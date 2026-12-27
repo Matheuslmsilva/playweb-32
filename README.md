@@ -35,6 +35,7 @@ Em **Perfil de tela** (menu ao lado) ou no menu do jogo. A escolha fica no `loca
 - O jogo é desenhado no tamanho original (320x240, 512x240, 640x480...) e a placa de vídeo amplia com `image-rendering: pixelated`. O filtro é só CSS.
 - **Nitidez** 1x, 1,5x e 2x (TV Nova) muda o tamanho da imagem ampliada, não o 3D do jogo.
 - **Clock do PS1: automático** reduz o processador emulado quando o aparelho não acompanha. Se um jogo ficar arrastado, escolha *original*.
+- **Modo do jogo: compatível** (menu do jogo) é para jogo que trava: clock quase original, sem pular quadros e com a OpenBIOS, ou a BIOS do seu console, no lugar da HLE. Já vem ligado no Tekken 3.
 - O disco não vai para a memória: o emulador lê pedaços de 256 KB direto do armazenamento. O `.7z` só é aberto uma vez, ao adicionar.
 
 ## Qual TV serve
