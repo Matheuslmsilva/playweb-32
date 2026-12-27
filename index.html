@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#07090f">
+  <title>PLAYWEB 32</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 28 9 16 16 4 9z' fill='%23ffb057'/%3E%3Cpath d='M4 9l12 7v14L4 23z' fill='%23e8782a'/%3E%3Cpath d='M28 9 16 16v14l12-7z' fill='%232f7bd6'/%3E%3C/svg%3E">
+  <!-- Estilo mínimo embutido: se o style.css não chegar, a página continua escura e avisa o motivo. -->
+  <style>
+    html, body { background: #07090f; color: #e9edf6; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; }
+    [hidden] { display: none !important; }
+    #sem-css { padding: 24px; max-width: 60ch; line-height: 1.5; }
+  </style>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-estado="vazio">
+  <p id="sem-css">
+    <strong>O arquivo style.css não foi carregado.</strong> Abra o projeto inteiro (não só o index.html) e
+    publique todos os arquivos na mesma pasta, com os nomes em minúsculas.
+  </p>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.4-5.3M7.5 3v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-cheia" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sala" viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 2.9-6.5 6.5-6.5s6.5 2.5 6.5 6.5M16 4.5a3.5 3.5 0 0 1 0 6.2M18 14c2.2.8 3.5 2.9 3.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-mais" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-taca" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1.2 4.5 3.3 4.8M17 6h3c0 3-1.2 4.5-3.3 4.8M12 14v3M8 20h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <header id="topo">
+    <h1><span class="play">PLAYWEB</span> 32</h1>
+    <button type="button" id="btn-bios" class="etiqueta"><span class="ponto"></span><span id="txt-bios">BIOS HLE Ativa</span></button>
+    <span class="vao"></span>
+    <button type="button" id="btn-perfil" class="chip" aria-label="Perfil"><span class="avatar" id="avatar-topo"></span><span id="nome-topo"></span></button>
+    <button type="button" id="btn-conquistas" class="chip" aria-label="Conquistas"><svg class="ic"><use href="#i-taca"/></svg><span id="contador"></span></button>
+  </header>
+
+  <main id="console">
+    <div id="palco">
+      <!-- #tela é a caixa 4:3. Tudo abaixo tem exatamente o tamanho dela. -->
+      <div id="tela">
+        <div id="jogo"></div>
+        <video id="remoto" autoplay playsinline hidden></video>
+        <canvas id="abertura" width="320" height="240" hidden></canvas>
+
+        <button type="button" id="bandeja">
+          <span class="disco" aria-hidden="true"></span>
+          <span class="chamada" id="bandeja-titulo">Selecionar Disco</span>
+          <span class="formatos" id="bandeja-sub">.chd, .pbp, .iso, .cue + .bin</span>
+          <span class="dica" id="bandeja-dica">ou arraste o arquivo para cá</span>
+        </button>
+
+        <img id="filtro" alt="" draggable="false" hidden>
+      </div>
+      <p id="carregando" hidden>Carregando o disco…</p>
+      <p id="recado" role="status"></p>
+      <div id="trofeu" role="status"><svg class="ic"><use href="#i-taca"/></svg><span><b id="trofeu-nome"></b><small id="trofeu-desc"></small></span></div>
+    </div>
+
+    <div id="avisos" role="alert"></div>
+
+    <div id="toque" hidden aria-label="Controle na tela">
+      <div class="ombros"><button data-b="12">L2</button><button data-b="10">L1</button></div>
+      <div class="ombros dir"><button data-b="11">R1</button><button data-b="13">R2</button></div>
+      <div id="cruz-toque" aria-label="Direcional"><i></i><i></i></div>
+      <div class="meio"><button data-b="2">Select</button><button data-b="3">Start</button></div>
+      <div class="acoes">
+        <button data-b="9" class="tri" aria-label="Triângulo">△</button><button data-b="1" class="qua" aria-label="Quadrado">□</button>
+        <button data-b="8" class="cir" aria-label="Círculo">○</button><button data-b="0" class="cru" aria-label="Cruz">✕</button>
+      </div>
+    </div>
+
+    <div id="barra" role="toolbar" aria-label="Controles do player">
+      <button type="button" id="b-ligar" class="bt principal" disabled><svg class="ic"><use id="ic-ligar" href="#i-play"/></svg><span id="txt-ligar">Ligar</span></button>
+      <button type="button" id="b-reiniciar" class="bt" disabled><svg class="ic"><use href="#i-reset"/></svg><span>Reiniciar</span></button>
+      <button type="button" id="b-cheia" class="bt"><svg class="ic"><use href="#i-cheia"/></svg><span id="txt-cheia">Tela cheia</span></button>
+      <div class="bt-filtro">
+        <button type="button" id="b-filtro" class="bt" aria-pressed="true"><span class="luz"></span><span>Filtro CRT</span></button>
+        <input type="range" id="f-opac" min="0" max="60" step="1" aria-label="Opacidade do filtro">
+        <output id="f-opac-val"></output>
+      </div>
+      <button type="button" id="b-sala" class="bt"><svg class="ic"><use href="#i-sala"/></svg><span id="txt-sala">Sala / 2P</span></button>
+      <button type="button" id="b-mais" class="bt"><svg class="ic"><use href="#i-mais"/></svg><span>Mais</span></button>
+    </div>
+  </main>
+
+  <footer><button type="button" id="b-licencas">Software livre GPL-3.0, sem garantia. Créditos e licenças</button></footer>
+
+  <!-- ================= JANELAS ================= -->
+  <dialog id="dlg-bios" aria-labelledby="h-bios">
+    <h2 id="h-bios">BIOS</h2>
+    <p class="suave">Vale a partir da próxima vez que você ligar. O Memory Card é o mesmo nos três modos; os save states são separados.</p>
+    <div class="opcoes" role="radiogroup" aria-label="Modo da BIOS">
+      <button type="button" role="radio" data-bios="hle"><b>HLE</b><small>Embutida no emulador. Padrão, não precisa de arquivo.</small></button>
+      <button type="button" role="radio" data-bios="openbios"><b>OpenBIOS</b><small>De código aberto, já incluída. Tente se um jogo falhar no HLE.</small></button>
+      <button type="button" role="radio" data-bios="local"><b>BIOS local</b><small id="desc-local"></small></button>
+    </div>
+    <p id="erro-bios" class="erro" hidden></p>
+    <div class="acoes-dlg">
+      <button type="button" class="bt" id="bios-arquivo">Escolher arquivo da BIOS…</button>
+      <button type="button" class="bt" id="bios-apagar" hidden>Remover do navegador</button>
+      <button type="button" class="bt principal" data-fechar>Pronto</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-perfil" aria-labelledby="h-perfil">
+    <h2 id="h-perfil">Perfil</h2>
+    <p class="suave">Cada perfil tem o próprio Memory Card, save states e conquistas, guardados neste navegador.</p>
+    <div id="lista-perfis" class="opcoes linha"></div>
+    <label class="campo"><span>Apelido</span><input type="text" id="p-nome" maxlength="16" autocomplete="off"></label>
+    <div class="campo"><span>Cor</span><div id="p-cores" role="radiogroup" aria-label="Cor do avatar"></div></div>
+    <p id="aviso-perfil" class="suave" hidden>Trocar de perfil encerra o jogo atual. O Memory Card é gravado antes.</p>
+    <div class="acoes-dlg">
+      <button type="button" class="bt" id="p-novo">Novo perfil</button>
+      <button type="button" class="bt principal" data-fechar>Pronto</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-conquistas" aria-labelledby="h-conq">
+    <h2 id="h-conq">Conquistas</h2>
+    <ul id="lista-conquistas"></ul>
+    <p class="suave">São conquistas do player, não dos jogos, e ficam só neste navegador.</p>
+    <div class="acoes-dlg"><button type="button" class="bt principal" data-fechar>Pronto</button></div>
+  </dialog>
+
+  <dialog id="dlg-sala" aria-labelledby="h-sala">
+    <h2 id="h-sala">Jogar em dois</h2>
+    <section>
+      <h3>No mesmo aparelho</h3>
+      <div id="lista-pads"></div>
+      <button type="button" class="bt" id="s-trocar">Trocar jogador 1 e 2</button>
+    </section>
+    <section>
+      <h3>Pela internet</h3>
+      <div id="sala-inicio">
+        <p class="suave">Quem cria a sala roda o jogo; quem entra recebe a imagem e controla o jogador 2, sem precisar do disco.</p>
+        <button type="button" class="bt" id="s-criar">Criar sala</button>
+        <form id="s-form" class="entrar">
+          <input type="text" id="s-codigo" maxlength="6" placeholder="Código" aria-label="Código da sala" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <button type="submit" class="bt">Entrar</button>
+        </form>
+      </div>
+      <div id="sala-ativa" hidden>
+        <p id="sala-codigo"></p>
+        <p id="sala-estado"></p>
+        <button type="button" class="bt" id="s-sair">Encerrar sala</button>
+      </div>
+      <p id="sala-erro" class="erro" hidden></p>
+      <p class="suave">Espere atraso: o jogador 2 vê a imagem depois de ela viajar pela rede. Jogos de turno e aventura vão bem; luta e corrida sofrem. Em algumas redes móveis a conexão direta não funciona.</p>
+    </section>
+    <div class="acoes-dlg"><button type="button" class="bt principal" data-fechar>Pronto</button></div>
+  </dialog>
+
+  <dialog id="dlg-mais" aria-labelledby="h-mais">
+    <h2 id="h-mais">Mais opções</h2>
+    <section class="so-jogando">
+      <h3>Save state</h3>
+      <div id="slots" class="opcoes linha" role="radiogroup" aria-label="Slot"></div>
+      <div class="par"><button type="button" class="bt" id="m-salvar">Salvar <kbd>F2</kbd></button><button type="button" class="bt" id="m-carregar">Carregar <kbd>F4</kbd></button></div>
+    </section>
+    <section class="so-jogando" id="sec-disco" hidden>
+      <h3>Disco</h3>
+      <div id="discos" class="opcoes linha" role="radiogroup" aria-label="Disco inserido"></div>
+    </section>
+    <section>
+      <h3>Filtro CRT <kbd>F8</kbd></h3>
+      <div id="misturas" class="opcoes linha" role="radiogroup" aria-label="Modo de mistura"></div>
+      <div class="par"><button type="button" class="bt" id="f-png">Testar um PNG meu…</button><button type="button" class="bt" id="f-padrao">Voltar ao padrão</button></div>
+    </section>
+    <section>
+      <h3>Som e controles</h3>
+      <div class="par">
+        <button type="button" class="bt" id="m-som" aria-pressed="true">Som ligado</button>
+        <button type="button" class="bt" id="m-toque">Controle na tela</button>
+        <button type="button" class="bt so-jogando" id="m-analogico">Botão Analog</button>
+        <button type="button" class="bt so-jogando" id="m-controles">Mapear controles</button>
+      </div>
+      <details><summary>Teclas padrão</summary>
+        <dl class="teclas">
+          <dt>Setas</dt><dd>Direcional</dd><dt>X / C</dt><dd>Cruz / Círculo</dd><dt>Z / S</dt><dd>Quadrado / Triângulo</dd>
+          <dt>Q / E</dt><dd>L1 / R1</dd><dt>1 / 3</dt><dd>L2 / R2</dd><dt>Enter / Shift</dt><dd>Start / Select</dd>
+          <dt>Voltar, ou Select + Start por 1 s</dt><dd>Pausar e abrir os botões</dd>
+        </dl>
+      </details>
+    </section>
+    <div class="acoes-dlg">
+      <button type="button" class="bt so-jogando" id="m-ejetar">Trocar de jogo</button>
+      <button type="button" class="bt principal" data-fechar>Pronto</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-licencas" aria-labelledby="h-lic">
+    <h2 id="h-lic">Créditos e licenças</h2>
+    <p>PLAYWEB 32 é software livre sob a <a href="LICENSE" target="_blank">GNU GPL-3.0</a>, sem garantia.</p>
+    <ul class="creditos">
+      <li><a href="https://github.com/EmulatorJS/EmulatorJS" target="_blank" rel="noopener">EmulatorJS</a>, GPL-3.0</li>
+      <li><a href="https://github.com/EmulatorJS/pcsx_rearmed" target="_blank" rel="noopener">PCSX-ReARMed</a>, GPL-2.0</li>
+      <li><a href="https://github.com/EmulatorJS/RetroArch" target="_blank" rel="noopener">RetroArch</a>, GPL-3.0</li>
+      <li><a href="https://github.com/pcsx-redux/nugget" target="_blank" rel="noopener">OpenBIOS</a> (PCSX-Redux), MIT</li>
+      <li><a href="https://github.com/peers/peerjs" target="_blank" rel="noopener">PeerJS</a>, MIT</li>
+    </ul>
+    <p class="suave">Nenhum jogo ou BIOS comercial acompanha o projeto. Sem vínculo com fabricantes de consoles.</p>
+    <div class="acoes-dlg"><button type="button" class="bt principal" data-fechar>Pronto</button></div>
+  </dialog>
+
+  <input type="file" id="in-bios" accept=".bin,.rom" hidden>
+  <input type="file" id="in-jogo" multiple hidden>
+  <input type="file" id="in-filtro" accept="image/png" hidden>
+
+  <noscript>Este player precisa de JavaScript.</noscript>
+  <script src="boot-screen.js"></script>
+  <script src="sala.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
