@@ -324,6 +324,12 @@
     var errs = [];
     return expand(list, errs).then(function (files) { return groupLoose(files, errs); });
   }
+  // "Jogo (Track 2).bin" = "8f3a-Jogo_Track_2.bin": compara só letras e números
+  function parecido(files, n, used) {
+    var so = function (t) { return String(t).toLowerCase().replace(/[^a-z0-9\u00c0-\uffff]/g, ""); }, k = so(n);
+    var l = files.filter(function (x) { var m = so(x.name); return isBin(x.name) && !used[x.name] && k.length > 6 && m.slice(-k.length) === k; });
+    return l.length === 1 ? l[0] : null;
+  }
   // hold (só em "Abrir arquivos"): guarda aqui as partes de um jogo ainda incompleto
   function groupLoose(files, errs, hold) {
     var used = {}, sets = [];
@@ -332,8 +338,8 @@
       return p.then(function () { return readAsText(cue.blob); }).then(function (txt) {
         var need = cueBins(txt), miss = [], got = [cue];
         need.forEach(function (n) {
-          var f = files.filter(function (x) { return x.name.toLowerCase() === n.toLowerCase(); })[0];
-          if (f) { used[f.name] = 1; got.push(f); } else miss.push(n);
+          var f = files.filter(function (x) { return x.name.toLowerCase() === n.toLowerCase(); })[0] || parecido(files, n, used);
+          if (f) { used[f.name] = 1; got.push(f.name === n ? f : { name: n, size: f.size, blob: f.blob }); } else miss.push(n);
         });
         if (miss.length && hold) { got.forEach(function (f) { hold.push(f); }); hold.miss = miss; }
         else if (miss.length) errs.push(cue.name + " precisa de: " + miss.join(", ") + ". Selecione o .cue e todos os .bin juntos.");
@@ -341,9 +347,9 @@
       });
     }, Promise.resolve()).then(function () {
       var soltos = files.filter(function (f) { return isBin(f.name) && !used[f.name]; });
-      if (hold && soltos.length && /track\s*\d+/i.test(soltos[0].name) && !(soltos.length === 1 && soltos[0].again)) {
+      if (hold && soltos.length && /track[\s_]*\d+/i.test(soltos[0].name) && !(soltos.length === 1 && soltos[0].again)) {
         soltos.forEach(function (f) { hold.push(f); }); hold.cue = 1;
-      } else if (soltos.length > 1 && /track\s*\d+/i.test(soltos[0].name)) errs.push("São várias faixas .bin sem o .cue. Selecione também o arquivo .cue.");
+      } else if (soltos.length > 1 && /track[\s_]*\d+/i.test(soltos[0].name)) errs.push("São várias faixas .bin sem o .cue. Selecione também o arquivo .cue.");
       else soltos.forEach(function (f) { sets.push({ main: f.name, files: [f] }); });
       files.forEach(function (f) { if (/^(chd|pbp|iso)$/.test(extOf(f.name))) sets.push({ main: f.name, files: [f] }); });
       // discos do mesmo jogo viram um item só
@@ -676,7 +682,7 @@
     net: "Jogue com um amigo pela internet, com um código. Só quem cria a partida precisa ter o jogo. TV antiga também entra: ela recebe a imagem pronta.",
     ach: "Conquistas do player: primeiro jogo, primeiro save, maratona e outras. Ficam guardadas neste aparelho.",
     tela: "Auto, TV Antiga, TV Nova ou Fire TV. Muda o tamanho, as linhas de TV de tubo e o som para o seu aparelho.",
-    bios: "O jogo abre sem BIOS. Se algum travar, troque para a OpenBIOS ou use a BIOS do seu console.",
+    bios: "A OpenBIOS já vem pronta. Se um jogo travar ou não aceitar o controle, use a BIOS do seu console.",
     about: "Projetos de código aberto que fazem o PLAYWEB 32 funcionar."
   };
   function sideItems() {
@@ -1257,7 +1263,7 @@
 
   // ---------------- BIOS: HLE (padrão), OpenBIOS ou arquivo do seu console ----------------
   var BIOS_SIZE = 524288, BIOS_NAMES = { hle: "HLE (embutida)", openbios: "OpenBIOS (código aberto)", local: "BIOS do meu console" };
-  function biosMode() { var v = store("playweb.bios"); return BIOS_NAMES[v] ? v : "hle"; }
+  function biosMode() { var v = store("playweb.bios"); return BIOS_NAMES[v] ? v : "openbios"; }
   function biosPrepare() {
     if (compat() && biosMode() === "hle") return dbGet("bios").then(function (b) { return !!b; }, function () { return false; })
       .then(function (tem) { return biosAbre(tem ? "local" : "openbios"); });
@@ -1308,11 +1314,11 @@
     dbGet("bios").then(function (b) { return b ? b.name : null; }, function () { return null; }).then(function (nm) {
       state.biosName = nm;
       var pick = function (m) { return function () { store("playweb.bios", m); paintListBox(); listStatus(BIOS_NAMES[m] + " ✓ Vale no próximo jogo que você abrir.", "ok"); }; };
-      openList("BIOS", "O padrão funciona sem arquivo nenhum. Troque só se um jogo travar. O Memory Card é o mesmo nos três modos; os espaços de progresso são separados.", function () {
-        var m = biosMode(), out = [{ t: "HLE: embutida, padrão", on: m === "hle", f: pick("hle") }, { t: "OpenBIOS: código aberto, já incluída", on: m === "openbios", f: pick("openbios") }];
+      openList("BIOS", "O padrão funciona sem arquivo nenhum. Troque só se um jogo travar ou não aceitar o controle. O Memory Card é o mesmo nos três modos; os espaços de progresso são separados.", function () {
+        var m = biosMode(), out = [{ t: "OpenBIOS: código aberto, padrão", on: m === "openbios", f: pick("openbios") }, { t: "HLE: simulada, só se a OpenBIOS falhar", on: m === "hle", f: pick("hle") }];
         if (state.biosName) out.push({ t: "Do meu console: " + state.biosName, on: m === "local", f: pick("local") });
         out.push({ t: state.biosName ? "Trocar o arquivo da BIOS…" : "Usar a BIOS do meu console…", f: function () { $("bios-input").click(); } });
-        if (state.biosName) out.push({ t: "Apagar a BIOS deste aparelho", f: function () { dbDel("bios").then(function () { state.biosName = null; if (biosMode() === "local") store("playweb.bios", "hle"); state.listBox.sel = 0; paintListBox(); listStatus("Apagada.", "ok"); }); } });
+        if (state.biosName) out.push({ t: "Apagar a BIOS deste aparelho", f: function () { dbDel("bios").then(function () { state.biosName = null; if (biosMode() === "local") store("playweb.bios", "openbios"); state.listBox.sel = 0; paintListBox(); listStatus("Apagada.", "ok"); }); } });
         out.push({ t: "Voltar", f: closeList });
         return out;
       }, "O arquivo da BIOS fica só neste aparelho.");
@@ -1439,7 +1445,7 @@
   })();
   // Clock do processador do PS1 (o emulador gasta quase tudo nele). Em aparelho lento desce
   // um degrau por vez até o jogo andar na velocidade certa. "auto" é o original.
-  var CLOCKS = ["auto", "50", "44", "38", "34", "30"], clockIdx = 0;
+  var CLOCKS = ["auto", "50", "44", "40"], clockIdx = 0;   // menos que 34 faz jogos ignorarem o controle
   // Modo compatível (por jogo): ritmo original do processador, sem pular quadros e sem a BIOS HLE.
   // Alguns jogos travam se o CD ou a BIOS respondem num tempo diferente do console.
   function compat() {
@@ -1469,8 +1475,8 @@
   }
   function clockText() {
     var m = clockMode(), n = CLOCKS[clockIdx];
-    if (m !== "sozinho") return m === "auto" ? "original" : "reduzido " + clockIdx + " de 5";
-    return "automático" + (n === "auto" ? "" : " (reduzido " + clockIdx + " de 5)");
+    if (m !== "sozinho") return m === "auto" ? "original" : "reduzido " + clockIdx + " de 3";
+    return "automático" + (n === "auto" ? "" : " (reduzido " + clockIdx + " de 3)");
   }
   var fpsTimer = null;
   function startFps() {
@@ -1521,6 +1527,29 @@
   function gm() { var e = emu(); return e && e.gameManager; }
 
   function online() { return !!(NET && NET.started); }
+  var tocados = {};
+  function toque(g, port, btn, down) {
+    var k = port + ":" + btn, t = tocados[k], n = 0;
+    try { n = g.getFrameNum(); } catch (e) {}
+    if (down) {
+      if (t && t.solta) clearInterval(t.solta);
+      tocados[k] = { n: t && t.on ? t.n : n, on: true };
+      try { g.functions.simulateInput(port, btn, 1); } catch (e) {}
+      return;
+    }
+    if (!t || !t.on) { try { g.functions.simulateInput(port, btn, 0); } catch (e) {} return; }
+    if (t.solta) return;
+    var fim = function () {
+      clearInterval(t.solta); t.solta = 0; t.on = false;
+      try { g.functions.simulateInput(port, btn, 0); } catch (e) {}
+    };
+    if (n - t.n >= 4 || state.view !== "game") { fim(); return; }
+    var volta = 0;
+    t.solta = setInterval(function () {
+      var m = n; try { m = g.getFrameNum(); } catch (e) {}
+      if (m - t.n >= 4 || ++volta > 30 || state.view !== "game") fim();
+    }, 10);
+  }
   var E = {
     // port 0 = jogador deste aparelho
     press: function (port, btn, down, val) {
@@ -1528,6 +1557,7 @@
       if (online() && NET.guestPort === 0) port = port === 0 ? 1 : 0;     // o convidado escolheu ser o jogador 1
       var g = gm(); if (!g) return;
       if (btn === BTN.TURBO) { E.turbo(down || state.turbo); return; }
+      if (val === undefined && btn < 16) { toque(g, port, btn, !!down); return; }
       try { g.functions.simulateInput(port, btn, val !== undefined ? val : down ? 1 : 0); } catch (e) {}
     },
     pause: function () { if (state.remote || online()) return; try { emu().pause(true); } catch (e) {} },

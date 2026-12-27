@@ -47,7 +47,7 @@ Em **Perfil de tela** (menu ao lado) ou no menu do jogo. A escolha fica no `loca
 
 - O **Memory Card** é gravado sozinho, por jogo. Renomear o arquivo do jogo cria um cartão novo.
 - Há 4 **espaços de progresso** por jogo, separados por modo de BIOS.
-- **BIOS:** HLE (padrão), OpenBIOS (código aberto, incluída) ou a do seu console, que fica só no seu aparelho.
+- **BIOS:** OpenBIOS (padrão, código aberto), HLE (simulada; alguns jogos não leem o controle nela) ou a do seu console, que fica só no seu aparelho.
 - Tudo fica no navegador. Limpar os dados do site apaga jogos e saves.
 
 **Não coloque jogos nem BIOS comerciais neste repositório:** ele é público.
