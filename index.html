@@ -1,219 +1,411 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#07090f">
-  <title>PLAYWEB 32</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 28 9 16 16 4 9z' fill='%23ffb057'/%3E%3Cpath d='M4 9l12 7v14L4 23z' fill='%23e8782a'/%3E%3Cpath d='M28 9 16 16v14l12-7z' fill='%232f7bd6'/%3E%3C/svg%3E">
-  <!-- Estilo mínimo embutido: se o style.css não chegar, a página continua escura e avisa o motivo. -->
-  <style>
-    html, body { background: #07090f; color: #e9edf6; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; }
-    [hidden] { display: none !important; }
-    #sem-css { padding: 24px; max-width: 60ch; line-height: 1.5; }
-  </style>
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PLAYWEB 32</title>
+<meta name="application-name" content="PLAYWEB 32">
+<meta name="theme-color" content="#0d1118">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="css/app.css?v=202612270955">
 </head>
-<body data-estado="vazio">
-  <p id="sem-css">
-    <strong>O arquivo style.css não foi carregado.</strong> Abra o projeto inteiro (não só o index.html) e
-    publique todos os arquivos na mesma pasta, com os nomes em minúsculas.
-  </p>
+<body>
 
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
-    <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/></symbol>
-    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.4-5.3M7.5 3v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-cheia" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-sala" viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 2.9-6.5 6.5-6.5s6.5 2.5 6.5 6.5M16 4.5a3.5 3.5 0 0 1 0 6.2M18 14c2.2.8 3.5 2.9 3.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
-    <symbol id="i-mais" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
-    <symbol id="i-taca" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1.2 4.5 3.3 4.8M17 6h3c0 3-1.2 4.5-3.3 4.8M12 14v3M8 20h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  </svg>
-
-  <header id="topo">
-    <h1><span class="play">PLAYWEB</span> 32</h1>
-    <button type="button" id="btn-bios" class="etiqueta"><span class="ponto"></span><span id="txt-bios">BIOS HLE Ativa</span></button>
-    <span class="vao"></span>
-    <button type="button" id="btn-perfil" class="chip" aria-label="Perfil"><span class="avatar" id="avatar-topo"></span><span id="nome-topo"></span></button>
-    <button type="button" id="btn-conquistas" class="chip" aria-label="Conquistas"><svg class="ic"><use href="#i-taca"/></svg><span id="contador"></span></button>
+<!-- ============ LISTA DE JOGOS ============ -->
+<section id="launcher">
+  <header class="top">
+    <div class="brand">
+      <span class="dots"><i class="c-y"></i><i class="c-x"></i><i class="c-a"></i><i class="c-b"></i></span>
+      <div>
+        <div class="brand-name">PLAYWEB&nbsp;32</div>
+        <h1 id="greet" class="greet">Seja bem-vindo!</h1>
+        <div class="status">
+          <span id="source-label">Procurando jogos…</span>
+          <span id="count" class="count"></span>
+        </div>
+      </div>
+    </div>
+    <div class="corner">
+      <div class="tv-info">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        <div>
+          <b id="tv-model">TV</b>
+          <span id="tv-cpu"></span>
+          <span id="tv-extra"></span>
+        </div>
+      </div>
+      <div id="pad-info" class="pad-info">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12a4 4 0 0 1 3.9 4.9l-.8 3.4a2.3 2.3 0 0 1-4 .9L15 16H9l-2.1 2.2a2.3 2.3 0 0 1-4-.9l-.8-3.4A4 4 0 0 1 6 9z"/><path d="M7 12v3M5.5 13.5h3"/><circle cx="16" cy="12.5" r=".6"/><circle cx="18" cy="14.3" r=".6"/></svg>
+        <span id="pad-text">Nenhum joystick</span>
+      </div>
+    </div>
   </header>
 
-  <main id="console">
-    <div id="palco">
-      <!-- #tela é a caixa 4:3. Tudo abaixo tem exatamente o tamanho dela. -->
-      <div id="tela">
-        <div id="jogo"></div>
-        <video id="remoto" autoplay playsinline hidden></video>
-        <canvas id="abertura" width="320" height="240" hidden></canvas>
+  <main id="shelf">
+   <nav id="side" class="side-menu"><ul id="side-list"></ul></nav>
+   <div class="grid-area">
+    <div id="grid" class="grid" role="listbox" aria-label="Jogos"></div>
 
-        <button type="button" id="bandeja">
-          <span class="disco" aria-hidden="true"></span>
-          <span class="chamada" id="bandeja-titulo">Selecionar Disco</span>
-          <span class="formatos" id="bandeja-sub">.chd, .pbp, .iso, .cue + .bin</span>
-          <span class="dica" id="bandeja-dica">ou arraste o arquivo para cá</span>
-        </button>
-
-        <img id="filtro" alt="" draggable="false" hidden>
-      </div>
-      <p id="carregando" hidden>Carregando o disco…</p>
-      <p id="recado" role="status"></p>
-      <div id="trofeu" role="status"><svg class="ic"><use href="#i-taca"/></svg><span><b id="trofeu-nome"></b><small id="trofeu-desc"></small></span></div>
+    <div id="empty" class="empty" hidden>
+      <div class="cart big"><div class="shell"><div class="cart-label"><span>?</span></div></div></div>
+      <h2 id="empty-title">Nenhum jogo encontrado</h2>
+      <p id="empty-text">Use o menu para abrir um jogo de PlayStation.</p>
+      <button id="empty-open" type="button" class="fbtn main" hidden>Abrir arquivos…</button>
+      <p class="muted"><kbd>◀</kbd> menu ao lado: adicionar jogos, Google Drive, controles e jogo online.</p>
     </div>
-
-    <div id="avisos" role="alert"></div>
-
-    <div id="toque" hidden aria-label="Controle na tela">
-      <div class="ombros"><button data-b="12">L2</button><button data-b="10">L1</button></div>
-      <div class="ombros dir"><button data-b="11">R1</button><button data-b="13">R2</button></div>
-      <div id="cruz-toque" aria-label="Direcional"><i></i><i></i></div>
-      <div class="meio"><button data-b="2">Select</button><button data-b="3">Start</button></div>
-      <div class="acoes">
-        <button data-b="9" class="tri" aria-label="Triângulo">△</button><button data-b="1" class="qua" aria-label="Quadrado">□</button>
-        <button data-b="8" class="cir" aria-label="Círculo">○</button><button data-b="0" class="cru" aria-label="Cruz">✕</button>
+   </div>
+    <aside id="details" class="details">
+      <div class="det-top">
+        <div class="det-cover"><div class="cart"><div class="shell"><div class="cart-label" id="det-label"><span id="det-initial"></span></div></div></div></div>
+        <div class="det-text">
+          <h2 id="det-title" class="det-title"></h2>
+          <div id="det-info" class="det-info"></div>
+          <div id="det-meta" class="det-meta"></div>
+        </div>
       </div>
-    </div>
+      <div id="det-desc" class="det-desc"></div>
+      <p id="det-story" class="det-story" hidden></p>
+      <div id="det-src" class="det-src" hidden></div>
 
-    <div id="barra" role="toolbar" aria-label="Controles do player">
-      <button type="button" id="b-ligar" class="bt principal" disabled><svg class="ic"><use id="ic-ligar" href="#i-play"/></svg><span id="txt-ligar">Ligar</span></button>
-      <button type="button" id="b-reiniciar" class="bt" disabled><svg class="ic"><use href="#i-reset"/></svg><span>Reiniciar</span></button>
-      <button type="button" id="b-cheia" class="bt"><svg class="ic"><use href="#i-cheia"/></svg><span id="txt-cheia">Tela cheia</span></button>
-      <div class="bt-filtro">
-        <button type="button" id="b-filtro" class="bt" aria-pressed="true"><span class="luz"></span><span>Filtro CRT</span></button>
-        <input type="range" id="f-opac" min="0" max="60" step="1" aria-label="Opacidade do filtro">
-        <output id="f-opac-val"></output>
-      </div>
-      <button type="button" id="b-sala" class="bt"><svg class="ic"><use href="#i-sala"/></svg><span id="txt-sala">Sala / 2P</span></button>
-      <button type="button" id="b-mais" class="bt"><svg class="ic"><use href="#i-mais"/></svg><span>Mais</span></button>
-    </div>
+      <div class="det-actions" id="det-actions"><span id="det-play" class="btn-play"><kbd>OK</kbd> Jogar</span><span id="det-del" hidden><kbd class="key-dot c-b"></kbd> Excluir</span></div>
+    </aside>
   </main>
 
-  <footer><button type="button" id="b-licencas">Software livre GPL-3.0, sem garantia. Créditos e licenças</button></footer>
+  <footer class="hints" id="hints">
+    <span><kbd class="k-arrow">◀ ▶ ▲ ▼</kbd> Escolher</span>
+    <span><kbd>OK</kbd> Jogar</span>
+    <span><kbd class="key-dot c-a"></kbd> Atualizar lista</span>
+    <span><kbd class="key-dot c-y"></kbd> Configurar controle</span>
+    <span><kbd class="key-dot c-b"></kbd> Excluir</span>
+    <span><kbd class="key-dot c-x"></kbd> Controles</span>
+    <span><kbd>VOLTAR</kbd> Sair</span>
+  </footer>
+</section>
 
-  <!-- ================= JANELAS ================= -->
-  <dialog id="dlg-bios" aria-labelledby="h-bios">
-    <h2 id="h-bios">BIOS</h2>
-    <p class="suave">Vale a partir da próxima vez que você ligar. O Memory Card é o mesmo nos três modos; os save states são separados.</p>
-    <div class="opcoes" role="radiogroup" aria-label="Modo da BIOS">
-      <button type="button" role="radio" data-bios="hle"><b>HLE</b><small>Embutida no emulador. Padrão, não precisa de arquivo.</small></button>
-      <button type="button" role="radio" data-bios="openbios"><b>OpenBIOS</b><small>De código aberto, já incluída. Tente se um jogo falhar no HLE.</small></button>
-      <button type="button" role="radio" data-bios="local"><b>BIOS local</b><small id="desc-local"></small></button>
+<!-- ============ JOGO ============ -->
+<section id="game" hidden>
+  <div id="stage"><div id="player"></div><video id="remoto" autoplay playsinline webkit-playsinline hidden></video><canvas id="abertura" width="320" height="240" hidden></canvas></div>
+  <canvas id="crt" class="crt" hidden></canvas>
+  <div id="fps" class="fps" hidden></div>
+  <div id="net-badge" class="net-badge" hidden>ONLINE</div>
+  <aside id="side-left" class="side-help left" hidden></aside>
+  <aside id="side-right" class="side-help right" hidden></aside>
+  <div id="boot-msg" class="net-wait" hidden>Carregando o disco…</div>
+  <div id="touch" class="touch" hidden>
+    <button id="t-menu" type="button" aria-label="Menu do jogo">☰ Menu</button>
+    <div class="t-sh l"><button type="button" data-b="12">L2</button><button type="button" data-b="10">L1</button></div>
+    <div class="t-sh r"><button type="button" data-b="11">R1</button><button type="button" data-b="13">R2</button></div>
+    <div id="t-dpad" class="t-dpad" aria-label="Direcional"><i></i><i></i></div>
+    <div class="t-mid"><button type="button" data-b="2">SELECT</button><button type="button" data-b="3">START</button></div>
+    <div class="t-face"><button type="button" data-b="9" class="ps-t" aria-label="Triângulo">△</button><button type="button" data-b="8" class="ps-o" aria-label="Círculo">○</button><button type="button" data-b="0" class="ps-x" aria-label="Cruz">✕</button><button type="button" data-b="1" class="ps-s" aria-label="Quadrado">□</button></div>
+  </div>
+</section>
+
+<!-- ============ CARREGANDO ============ -->
+<div id="loading" class="loading" hidden>
+  <div class="cart insert"><div class="shell"><div class="cart-label"><span id="loading-initial">S</span></div></div></div>
+  <p id="loading-text">Carregando…</p>
+</div>
+
+<!-- ============ MENU DURANTE O JOGO ============ -->
+<div id="menu" class="overlay" hidden>
+  <div class="panel menu-panel"><button type="button" class="fechar" aria-label="Fechar">✕</button>
+    <div class="menu-head"><h2 id="menu-title">Pausado</h2><span class="muted small">O que você salva no Memory Card, dentro do jogo, é guardado sozinho.</span></div>
+    <div id="menu-list" class="menu-cols">
+      <div class="menu-col"><h3>Jogo</h3><ul>
+        <li data-act="resume">▶ Continuar</li>
+        <li data-act="save">Salvar progresso (4 espaços)</li>
+        <li data-act="load">Carregar progresso</li>
+        <li data-act="disc" id="disc-item" hidden>Trocar disco</li>
+        <li data-act="restart">Reiniciar o jogo</li>
+        <li data-act="exit">Sair para a lista de jogos</li>
+      </ul></div>
+      <div class="menu-col"><h3>Jogar junto</h3><ul>
+        <li data-act="invite">Convidar amigo (online)</li>
+        <li data-act="pair">Celular como controle</li>
+        <li data-act="controls">Ver controles</li>
+        <li data-act="ach">Conquistas</li>
+        <li data-act="turbo">Turbo: <b id="turbo-state">desligada</b></li>
+      </ul></div>
+      <div class="menu-col"><h3>Ajustes</h3><ul>
+                <li data-act="analog">Analógico: <b id="ana-state">direcional</b></li>
+        <li data-act="padmodel">Controle: <b id="padmodel-state">automático</b></li>
+        <li data-act="side">Dicas na lateral: <b id="side-state">sim</b></li>
+        <li data-act="crt">TV de tubo: <b id="crt-state">ligado</b></li>
+        <li data-act="crtf">Força do filtro: <b id="crtf-state">40%</b></li>
+        <li data-act="png">Imagem do filtro: <b id="png-state">padrão</b></li>
+        <li data-act="touch">Controle na tela: <b id="touch-state">não</b></li>
+        <li data-act="full">Tela cheia</li>
+        <li data-act="perf">Desempenho: <b id="perf-state">velocidade máxima</b></li>
+        <li data-act="fps">Mostrar FPS: <b id="fps-state">não</b></li>
+      </ul></div>
     </div>
-    <p id="erro-bios" class="erro" hidden></p>
-    <div class="acoes-dlg">
-      <button type="button" class="bt" id="bios-arquivo">Escolher arquivo da BIOS…</button>
-      <button type="button" class="bt" id="bios-apagar" hidden>Remover do navegador</button>
-      <button type="button" class="bt principal" data-fechar>Pronto</button>
-    </div>
-  </dialog>
+    <p class="muted small center"><kbd>▲ ▼ ◀ ▶</kbd> escolher · <kbd>OK</kbd> confirmar · <kbd>VOLTAR</kbd> voltar ao jogo</p>
+  </div>
+</div>
 
-  <dialog id="dlg-perfil" aria-labelledby="h-perfil">
-    <h2 id="h-perfil">Perfil</h2>
-    <p class="suave">Cada perfil tem o próprio Memory Card, save states e conquistas, guardados neste navegador.</p>
-    <div id="lista-perfis" class="opcoes linha"></div>
-    <label class="campo"><span>Apelido</span><input type="text" id="p-nome" maxlength="16" autocomplete="off"></label>
-    <div class="campo"><span>Cor</span><div id="p-cores" role="radiogroup" aria-label="Cor do avatar"></div></div>
-    <p id="aviso-perfil" class="suave" hidden>Trocar de perfil encerra o jogo atual. O Memory Card é gravado antes.</p>
-    <div class="acoes-dlg">
-      <button type="button" class="bt" id="p-novo">Novo perfil</button>
-      <button type="button" class="bt principal" data-fechar>Pronto</button>
-    </div>
-  </dialog>
+<!-- ============ ESPAÇOS PARA SALVAR ============ -->
+<div id="slots" class="overlay" hidden>
+  <div class="panel slots-panel"><button type="button" class="fechar" aria-label="Fechar">✕</button>
+    <h2 id="slots-title">Salvar o progresso</h2>
+    <div id="slots-list" class="slots-list"></div>
+    <p id="slots-msg" class="muted center"></p>
+    <p class="muted small center"><kbd>◀ ▶</kbd> escolher o espaço · <kbd>OK</kbd> confirmar · <kbd>VOLTAR</kbd> voltar ao menu</p>
+  </div>
+</div>
 
-  <dialog id="dlg-conquistas" aria-labelledby="h-conq">
-    <h2 id="h-conq">Conquistas</h2>
-    <ul id="lista-conquistas"></ul>
-    <p class="suave">São conquistas do player, não dos jogos, e ficam só neste navegador.</p>
-    <div class="acoes-dlg"><button type="button" class="bt principal" data-fechar>Pronto</button></div>
-  </dialog>
-
-  <dialog id="dlg-sala" aria-labelledby="h-sala">
-    <h2 id="h-sala">Jogar em dois</h2>
-    <section>
-      <h3>No mesmo aparelho</h3>
-      <div id="lista-pads"></div>
-      <button type="button" class="bt" id="s-trocar">Trocar jogador 1 e 2</button>
-    </section>
-    <section>
-      <h3>Pela internet</h3>
-      <div id="sala-inicio">
-        <p class="suave">Quem cria a sala roda o jogo; quem entra recebe a imagem e controla o jogador 2, sem precisar do disco.</p>
-        <button type="button" class="bt" id="s-criar">Criar sala</button>
-        <form id="s-form" class="entrar">
-          <input type="text" id="s-codigo" maxlength="6" placeholder="Código" aria-label="Código da sala" autocomplete="off" autocapitalize="characters" spellcheck="false">
-          <button type="submit" class="bt">Entrar</button>
-        </form>
+<!-- ============ CONTROLES ============ -->
+<div id="help" class="overlay" hidden>
+  <div class="panel wide"><button type="button" class="fechar" aria-label="Fechar">✕</button>
+    <h2>Controles</h2>
+    <div class="help-cols">
+      <div>
+        <h3>Controle remoto da TV</h3>
+        <table class="map">
+          <tr><td>Setas</td><td>Direcional</td></tr>
+          <tr><td><kbd>OK</kbd> ou <kbd class="key-dot c-x"></kbd> azul</td><td>✕</td></tr>
+          <tr><td><kbd class="key-dot c-a"></kbd> vermelho</td><td>○</td></tr>
+          <tr><td><kbd class="key-dot c-y"></kbd> verde</td><td>△</td></tr>
+          <tr><td><kbd class="key-dot c-b"></kbd> amarelo</td><td>□</td></tr>
+          <tr><td><kbd>1</kbd> / <kbd>3</kbd></td><td>L1 / R1</td></tr>
+          <tr><td><kbd>4</kbd> / <kbd>6</kbd></td><td>L2 / R2</td></tr>
+          <tr><td><kbd>5</kbd> ou <kbd>▶❚❚</kbd></td><td>Start</td></tr>
+          <tr><td><kbd>0</kbd></td><td>Select</td></tr>
+          <tr><td><kbd>▶▶</kbd> (segurar)</td><td>Turbo</td></tr>
+          <tr><td><kbd>VOLTAR</kbd></td><td>Menu / pausa</td></tr>
+          <tr><td><kbd class="key-dot c-b"></kbd> amarelo na lista</td><td>Excluir jogo</td></tr>
+        </table>
       </div>
-      <div id="sala-ativa" hidden>
-        <p id="sala-codigo"></p>
-        <p id="sala-estado"></p>
-        <button type="button" class="bt" id="s-sair">Encerrar sala</button>
+      <div>
+        <h3>Teclado (PC)</h3>
+        <table class="map">
+          <tr><td>Setas</td><td>Direcional</td></tr>
+          <tr><td><kbd>Z</kbd> / <kbd>X</kbd></td><td>✕ / ○</td></tr>
+          <tr><td><kbd>A</kbd> / <kbd>S</kbd></td><td>□ / △</td></tr>
+          <tr><td><kbd>Q</kbd> / <kbd>W</kbd></td><td>L1 / R1</td></tr>
+          <tr><td><kbd>E</kbd> / <kbd>R</kbd></td><td>L2 / R2</td></tr>
+          <tr><td><kbd>Enter</kbd> / <kbd>Shift</kbd></td><td>Start / Select</td></tr>
+          <tr><td><kbd>Espaço</kbd> (segurar)</td><td>Turbo</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Menu / pausa</td></tr>
+        </table>
+        <h3>Joystick USB ou Bluetooth</h3>
+        <p>É reconhecido sozinho ao conectar (até 2 jogadores).
+           <b>Select + Start</b> juntos ou o botão central abrem o menu.
+           Joystick genérico com botões trocados? Na lista, aperte <kbd class="key-dot c-y"></kbd> verde (ou Select no joystick) para configurar.</p>
       </div>
-      <p id="sala-erro" class="erro" hidden></p>
-      <p class="suave">Espere atraso: o jogador 2 vê a imagem depois de ela viajar pela rede. Jogos de turno e aventura vão bem; luta e corrida sofrem. Em algumas redes móveis a conexão direta não funciona.</p>
-    </section>
-    <div class="acoes-dlg"><button type="button" class="bt principal" data-fechar>Pronto</button></div>
-  </dialog>
-
-  <dialog id="dlg-mais" aria-labelledby="h-mais">
-    <h2 id="h-mais">Mais opções</h2>
-    <section class="so-jogando">
-      <h3>Save state</h3>
-      <div id="slots" class="opcoes linha" role="radiogroup" aria-label="Slot"></div>
-      <div class="par"><button type="button" class="bt" id="m-salvar">Salvar <kbd>F2</kbd></button><button type="button" class="bt" id="m-carregar">Carregar <kbd>F4</kbd></button></div>
-    </section>
-    <section class="so-jogando" id="sec-disco" hidden>
-      <h3>Disco</h3>
-      <div id="discos" class="opcoes linha" role="radiogroup" aria-label="Disco inserido"></div>
-    </section>
-    <section>
-      <h3>Filtro CRT <kbd>F8</kbd></h3>
-      <div id="misturas" class="opcoes linha" role="radiogroup" aria-label="Modo de mistura"></div>
-      <div class="par"><button type="button" class="bt" id="f-png">Testar um PNG meu…</button><button type="button" class="bt" id="f-padrao">Voltar ao padrão</button></div>
-    </section>
-    <section>
-      <h3>Som e controles</h3>
-      <div class="par">
-        <button type="button" class="bt" id="m-som" aria-pressed="true">Som ligado</button>
-        <button type="button" class="bt" id="m-toque">Controle na tela</button>
-        <button type="button" class="bt so-jogando" id="m-analogico">Botão Analog</button>
-        <button type="button" class="bt so-jogando" id="m-controles">Mapear controles</button>
-      </div>
-      <details><summary>Teclas padrão</summary>
-        <dl class="teclas">
-          <dt>Setas</dt><dd>Direcional</dd><dt>X / C</dt><dd>Cruz / Círculo</dd><dt>Z / S</dt><dd>Quadrado / Triângulo</dd>
-          <dt>Q / E</dt><dd>L1 / R1</dd><dt>1 / 3</dt><dd>L2 / R2</dd><dt>Enter / Shift</dt><dd>Start / Select</dd>
-          <dt>Voltar, ou Select + Start por 1 s</dt><dd>Pausar e abrir os botões</dd>
-        </dl>
-      </details>
-    </section>
-    <div class="acoes-dlg">
-      <button type="button" class="bt so-jogando" id="m-ejetar">Trocar de jogo</button>
-      <button type="button" class="bt principal" data-fechar>Pronto</button>
     </div>
-  </dialog>
+    <p class="muted small center">Aperte <kbd>OK</kbd> ou <kbd>VOLTAR</kbd> para fechar</p>
+  </div>
+</div>
 
-  <dialog id="dlg-licencas" aria-labelledby="h-lic">
-    <h2 id="h-lic">Créditos e licenças</h2>
-    <p>PLAYWEB 32 é software livre sob a <a href="LICENSE" target="_blank">GNU GPL-3.0</a>, sem garantia.</p>
-    <ul class="creditos">
-      <li><a href="https://github.com/EmulatorJS/EmulatorJS" target="_blank" rel="noopener">EmulatorJS</a>, GPL-3.0</li>
-      <li><a href="https://github.com/EmulatorJS/pcsx_rearmed" target="_blank" rel="noopener">PCSX-ReARMed</a>, GPL-2.0</li>
-      <li><a href="https://github.com/EmulatorJS/RetroArch" target="_blank" rel="noopener">RetroArch</a>, GPL-3.0</li>
-      <li><a href="https://github.com/pcsx-redux/nugget" target="_blank" rel="noopener">OpenBIOS</a> (PCSX-Redux), MIT</li>
-      <li><a href="https://github.com/peers/peerjs" target="_blank" rel="noopener">PeerJS</a>, MIT</li>
-    </ul>
-    <p class="suave">Nenhum jogo ou BIOS comercial acompanha o projeto. Sem vínculo com fabricantes de consoles.</p>
-    <div class="acoes-dlg"><button type="button" class="bt principal" data-fechar>Pronto</button></div>
-  </dialog>
+<!-- ============ ENVIAR PELO CELULAR ============ -->
+<div id="phone" class="overlay" hidden>
+  <div class="panel phone-panel"><button type="button" class="fechar" aria-label="Fechar">✕</button>
+    <div class="phone-qr-box"><div id="phone-qr" class="phone-qr"></div></div>
+    <div class="phone-side">
+      <h2>Adicionar jogos pelo celular</h2>
+      <ol class="phone-steps">
+        <li>Aponte a câmera do celular para o QR Code</li>
+        <li>Abra o link e toque em <b>Escolher jogos</b></li>
+        <li>Selecione <b>.7z</b>, <b>.zip</b>, <b>.chd</b>, <b>.pbp</b>, <b>.iso</b> ou <b>.cue</b> com os <b>.bin</b></li>
+      </ol>
+      <p class="muted small">Sem câmera? Abra <span id="phone-url"></span></p>
+      <div class="phone-code" id="phone-code">······</div>
+      <div class="dest">
+        <span class="dest-label">Salvar em:</span>
+        <span class="dest-opt" id="dest-tv">Esta TV</span>
+        <span class="dest-opt" id="dest-usb">Pen drive</span>
+      </div>
+      <p id="dest-note" class="muted small"></p>
+      <p id="phone-status" class="phone-status">Preparando…</p>
+      <ul id="phone-list" class="phone-list"></ul>
+      <p class="muted small"><kbd>◀ ▶</kbd> onde salvar · <kbd>VOLTAR</kbd> fechar quando terminar</p>
+    </div>
+  </div>
+</div>
 
-  <input type="file" id="in-bios" accept=".bin,.rom" hidden>
-  <input type="file" id="in-jogo" multiple hidden>
-  <input type="file" id="in-filtro" accept="image/png" hidden>
+<!-- ============ CELULAR COMO CONTROLE ============ -->
+<div id="pair" class="overlay" hidden>
+  <div class="panel pair-panel"><button type="button" class="fechar" aria-label="Fechar">✕</button>
+    <h2>Celular como controle</h2>
+    <p class="muted">Cada pessoa aponta a câmera do celular para o QR Code do seu jogador e vira o celular de lado.</p>
+    <div class="pair-slots">
+      <div class="pair-slot p1" id="slot-1">
+        <div class="pair-tag">Jogador 1</div>
+        <div class="phone-qr-box"><div class="phone-qr pair-qr" id="pair-qr-1"></div></div>
+        <div class="pair-st" id="pair-st-1">Aguardando…</div>
+      </div>
+      <div class="pair-slot p2" id="slot-2">
+        <div class="pair-tag">Jogador 2</div>
+        <div class="phone-qr-box"><div class="phone-qr pair-qr" id="pair-qr-2"></div></div>
+        <div class="pair-st" id="pair-st-2">Aguardando…</div>
+      </div>
+    </div>
+    <p id="pair-status" class="phone-status center">Preparando…</p>
+    <p class="muted small center">Sem câmera? Abra <span id="pair-url"></span> e digite o código <b id="pair-code">······</b> escolhendo o jogador</p>
+    <p class="muted small center">O celular se reconecta sozinho · <kbd class="key-dot c-a"></kbd> desconectar todos · <kbd>VOLTAR</kbd> fechar</p>
+  </div>
+</div>
 
-  <noscript>Este player precisa de JavaScript.</noscript>
-  <script src="boot-screen.js"></script>
-  <script src="sala.js"></script>
-  <script src="app.js"></script>
+<!-- ============ CONFIGURAR JOYSTICK ============ -->
+<div id="wizard" class="overlay" hidden>
+  <div class="panel wiz"><button type="button" class="fechar" aria-label="Fechar">✕</button>
+    <h2>Configurar controle</h2>
+    <div class="wiz-pads" id="wiz-pads"></div>
+    <div class="wiz-models" id="wiz-models"></div>
+    <p id="wiz-pad" class="muted" hidden></p>
+    <div class="wiz-body">
+      <svg class="snes-pad" viewBox="0 -26 420 226" aria-hidden="true">
+      <rect id="sp-l2" class="part" x="52" y="-22" width="86" height="28" rx="10"/><rect id="sp-r2" class="part" x="282" y="-22" width="86" height="28" rx="10"/>
+      <rect id="sp-l" class="part" x="40" y="12" width="110" height="26" rx="12"/>
+      <rect id="sp-r" class="part" x="270" y="12" width="110" height="26" rx="12"/>
+      <path class="body" d="M110 30h200a85 85 0 0 1 0 170H110a85 85 0 0 1 0-170z"/>
+      <rect id="sp-up" class="part" x="94" y="72" width="28" height="34" rx="3"/>
+      <rect id="sp-down" class="part" x="94" y="134" width="28" height="34" rx="3"/>
+      <rect id="sp-left" class="part" x="60" y="106" width="34" height="28" rx="3"/>
+      <rect id="sp-right" class="part" x="122" y="106" width="34" height="28" rx="3"/>
+      <rect class="part hub" x="94" y="106" width="28" height="28"/>
+      <rect id="sp-select" class="part" x="168" y="118" width="34" height="13" rx="6.5" transform="rotate(-25 185 124)"/>
+      <rect id="sp-start" class="part" x="214" y="118" width="34" height="13" rx="6.5" transform="rotate(-25 231 124)"/>
+      <circle id="sp-x" class="part btn c-xf" cx="312" cy="82" r="19"/>
+      <circle id="sp-a" class="part btn c-af" cx="350" cy="117" r="19"/>
+      <circle id="sp-b" class="part btn c-bf" cx="312" cy="152" r="19"/>
+      <circle id="sp-y" class="part btn c-yf" cx="274" cy="117" r="19"/>
+      <g class="sp-labels">
+        <text id="st-x" x="312" y="88">X</text><text id="st-a" x="350" y="123">A</text>
+        <text id="st-b" x="312" y="158">B</text><text id="st-y" x="274" y="123">Y</text>
+        <text id="st-l2" x="95" y="-3">L2</text><text id="st-r2" x="325" y="-3">R2</text>
+        <text id="st-l" x="95" y="30">L</text><text id="st-r" x="325" y="30">R</text>
+        <text id="st-select" x="182" y="152" class="sm">SELECT</text><text id="st-start" x="236" y="152" class="sm">START</text>
+      </g>
+    </svg>
+      <ul id="wiz-list" class="wiz-list"></ul>
+    </div>
+    <p id="wiz-ask" class="wiz-ask"></p>
+    <p id="wiz-msg" class="wiz-msg"></p>
+    <div id="wiz-acts" class="form-btns wiz-acts"></div>
+    <p class="muted small center"><kbd>▲ ▼</kbd> escolher · <kbd>OK</kbd> trocar o botão · <kbd>◀ ▶</kbd> controle 1-4 / modelo · <kbd class="key-dot c-a"></kbd> ou <kbd>VOLTAR</kbd> cancelar</p>
+  </div>
+</div>
+
+<!-- ============ JOGAR ONLINE ============ -->
+<div id="net" class="overlay" hidden>
+  <div class="panel net-panel"><button type="button" class="fechar" aria-label="Fechar">✕</button>
+    <h2>Jogar online</h2>
+    <div id="net-home">
+      <p class="muted">Jogue com um amigo em outra TV, PC ou celular. Só quem cria a partida precisa ter o jogo: a outra tela recebe a imagem e o som.</p>
+      <div class="net-btns">
+        <div class="net-btn"><b>Criar partida</b><span>Você escolhe o jogo e recebe um código</span></div>
+        <div class="net-btn"><b>Entrar com código</b><span>Digite o código da outra tela</span></div>
+      </div>
+      <p class="muted small center"><kbd>◀ ▶</kbd> escolher · <kbd>OK</kbd> confirmar · <kbd>VOLTAR</kbd> fechar</p>
+    </div>
+    <div id="net-pick" hidden>
+      <p class="muted">Escolha o jogo da partida:</p>
+      <div class="net-list-box"><ul id="net-list" class="net-list"></ul></div>
+      <p class="muted small center"><kbd>▲ ▼</kbd> escolher · <kbd>OK</kbd> criar partida · <kbd>VOLTAR</kbd> voltar</p>
+    </div>
+    <div id="net-host" hidden>
+      <p class="muted">Jogo da partida: <b id="net-game"></b></p>
+      <p>Na outra tela, abra <b>Jogar online → Entrar com código</b> e digite:</p>
+      <div class="net-code-big" id="net-code-big">······</div>
+      <p id="net-st-host" class="phone-status center">Preparando…</p>
+      <p id="net-swap" class="net-swap"></p>
+      <p class="muted small center">Mande o código por mensagem · <kbd>VOLTAR</kbd> <span id="net-host-back">cancelar</span></p>
+    </div>
+    <div id="net-join" hidden>
+      <p>Digite o código que aparece na outra tela:</p>
+      <input id="net-code" class="name-input net-input" type="text" maxlength="6" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="CÓDIGO">
+      <div class="form-btns"><button id="net-join-ok" class="fbtn main" type="button">Entrar</button><button id="net-join-back" class="fbtn" type="button">Voltar</button></div>
+      <p id="net-st-join" class="phone-status center"></p>
+      <p class="muted small center">Quanto pior a internet, maior o atraso · <kbd>▼</kbd> botões · <kbd>OK</kbd> confirmar · <kbd class="key-dot c-a"></kbd> ou <kbd>VOLTAR</kbd> voltar</p>
+    </div>
+  </div>
+</div>
+<div id="net-banner" class="net-banner" hidden>Jogar online: escolha o jogo da partida e aperte <b>OK</b> · <b>VOLTAR</b> cancela</div>
+
+<!-- ============ EXCLUIR JOGO ============ -->
+<div id="del" class="overlay" hidden>
+  <div class="panel del-panel"><button type="button" class="fechar" aria-label="Fechar">✕</button>
+    <h2>Excluir jogo?</h2>
+    <p><b id="del-title"></b></p>
+    <p id="del-text" class="muted"></p>
+    <div class="net-btns del-btns">
+      <div class="net-btn" data-act="cancel"><b>Cancelar</b><span>Manter o jogo</span></div>
+      <div class="net-btn" data-act="game"><b>Excluir jogo</b><span>Os saves continuam guardados</span></div>
+      <div class="net-btn danger" data-act="all"><b>Excluir jogo e saves</b><span>Apaga também o progresso</span></div>
+    </div>
+    <p class="muted small center"><kbd>◀ ▶</kbd> escolher · <kbd>OK</kbd> confirmar · <kbd>VOLTAR</kbd> cancelar</p>
+  </div>
+</div>
+
+<!-- ============ NOME ============ -->
+<div id="name-box" class="overlay name-overlay" hidden>
+  <div class="panel name-panel"><button type="button" class="fechar" aria-label="Fechar">✕</button>
+    <span class="dots big"><i class="c-y"></i><i class="c-x"></i><i class="c-a"></i><i class="c-b"></i></span>
+    <h2>Olá! Como você se chama?</h2>
+    <p class="muted">Seu nome vai aparecer na tela inicial.</p>
+    <input id="name-input" class="name-input" type="text" maxlength="20" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Digite seu nome">
+    <div class="form-btns"><button id="name-ok" class="fbtn main" type="button">Salvar</button><button id="name-back" class="fbtn" type="button">Voltar</button></div>
+    <p class="muted small center"><kbd>▲ ▼ ◀ ▶</kbd> escolher · <kbd>OK</kbd> confirmar · <kbd class="key-dot c-a"></kbd> ou <kbd>VOLTAR</kbd> voltar</p>
+  </div>
+</div>
+
+<!-- ============ GOOGLE DRIVE ============ -->
+<div id="drive" class="overlay name-overlay" hidden>
+  <div class="panel name-panel drive-panel"><button type="button" class="fechar" aria-label="Fechar">✕</button>
+    <div class="drive-logo"></div>
+    <h2>Google Drive</h2>
+    <p id="drive-text" class="muted"></p>
+    <ul id="drive-btns" class="net-list drive-btns"></ul>
+    <p id="drive-status" class="phone-status"></p>
+    <p class="muted small center"><kbd>▲ ▼</kbd> escolher · <kbd>OK</kbd> confirmar · <kbd>VOLTAR</kbd> voltar</p>
+  </div>
+</div>
+
+<!-- ============ LISTAS (BIOS, CRÉDITOS) ============ -->
+<div id="list-box" class="overlay name-overlay" hidden>
+  <div class="panel name-panel drive-panel"><button type="button" class="fechar" aria-label="Fechar">✕</button>
+    <h2 id="list-title"></h2>
+    <p id="list-text" class="muted"></p>
+    <ul id="list-btns" class="net-list drive-btns"></ul>
+    <p id="list-status" class="phone-status"></p>
+    <p id="list-small" class="muted small center"></p>
+    <p class="muted small center"><kbd>▲ ▼</kbd> escolher · <kbd>OK</kbd> confirmar · <kbd>VOLTAR</kbd> voltar</p>
+  </div>
+</div>
+
+<!-- ============ CONQUISTAS ============ -->
+<div id="ach" class="overlay" hidden>
+  <div class="panel ach-panel"><button type="button" class="fechar" aria-label="Fechar">✕</button>
+    <div class="ach-head">
+      <h2>Conquistas</h2>
+      <span id="ach-count" class="ach-count"></span>
+    </div>
+    <div id="ach-list" class="ach-list"></div>
+    <p class="muted small center"><kbd>▲ ▼</kbd> rolar · <kbd>VOLTAR</kbd> fechar · Ficam guardadas neste aparelho</p>
+  </div>
+</div>
+<div id="ach-toast" class="ach-toast" hidden>
+  <i class="ach-star" id="ach-toast-star">★</i><img id="ach-toast-img" class="ach-img" alt="" hidden>
+  <div><small id="ach-toast-s">Conquista desbloqueada</small><b id="ach-toast-t"></b><span id="ach-toast-d"></span></div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<input id="file-input" type="file" multiple hidden>
+<input id="bios-input" type="file" hidden>
+<input id="png-input" type="file" accept="image/png" hidden>
+
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+<script>window.PLAYWEB_V="202612270955";</script>
+<script src="js/compat.js?v=202612270955"></script>
+<script src="js/boot-screen.js?v=202612270955"></script>
+<script src="js/conquistas.js?v=202612270955"></script>
+<script src="js/drive-config.js?v=202612270955"></script>
+<script src="js/drive.js?v=202612270955"></script>
+<script src="js/app.js?v=202612270955"></script>
 </body>
 </html>
