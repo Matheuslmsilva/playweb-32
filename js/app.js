@@ -128,9 +128,9 @@
   var PERF_NAMES = { max: "velocidade máxima", leve: "equilibrado", normal: "qualidade máxima" };
   function perfMode() {
     var v = null;
-    try { v = localStorage.getItem("playweb.perf"); } catch (e) {}
+    try { v = localStorage.getItem("playweb.perf2"); } catch (e) {}
     if (v && PERF_NAMES[v]) return v;
-    return TV_LIKE ? "max" : "normal";   // na TV começa no mais rápido
+    return TV_LIKE || TOUCH ? "max" : "normal";   // na TV e no celular começa no mais rápido
   }
   // O core usa WebAssembly com SIMD e memória em bloco (Chrome 91+, TVs Samsung/LG de 2023 em diante,
   // Fire TV e Android TV atualizados). Sem isso, o aparelho ainda joga recebendo a imagem de outro.
@@ -1021,7 +1021,7 @@
       }).then(function () { $("boot-msg").hidden = true; $("abertura").hidden = true; gameReady(g); });
 
       window.EJS_player = "#player";
-      window.EJS_core = "psx";
+      window.EJS_core = "pcsx_rearmed";
       window.EJS_gameUrl = disc.main;
       window.EJS_externalFiles = disc.extras;
       window.EJS_gameName = "ps1-web-player";
@@ -1073,14 +1073,15 @@
       pcsx_rearmed_show_bios_bootlogo: state.biosMode === "hle" ? "disabled" : "enabled"
     };
     if (light) { opts.pcsx_rearmed_frameskip_type = "auto"; opts.pcsx_rearmed_spu_interpolation = "off"; }
-    if (max) { opts.pcsx_rearmed_spu_reverb = "disabled"; opts.pcsx_rearmed_dithering = "disabled"; }
+    if (max) { opts.pcsx_rearmed_spu_reverb = "disabled"; opts.pcsx_rearmed_dithering = "disabled"; opts.pcsx_rearmed_icache_emulation = "disabled"; }
+    opts.pcsx_rearmed_psxclock = clockInit();
     // o EmulatorJS 4.2.3 ignora EJS_defaultOptions na primeira vez; assim as opções valem sempre
     e.getCoreSettings = function () { return Object.keys(opts).map(function (k) { return k + ' = "' + opts[k] + '"\n'; }).join(""); };
     GM.getRetroArchCfg = function () {
       // DualShock nas duas portas (o padrão do EmulatorJS é o controle digital, sem analógicos)
       this.writeFile("/remaps/PCSX-ReARMed/PCSX-ReARMed.rmp", 'input_libretro_device_p1 = "517"\ninput_libretro_device_p2 = "517"\n');
-      return cfg0.call(this).replace(/^audio_latency.*$/m, "audio_latency = " + (light ? 128 : 64)) +
-        'video_shader_enable = "false"\nvideo_force_aspect = "false"\ninput_remapping_directory = "/remaps"\n' +
+      return cfg0.call(this).replace(/^video_vsync.*$/m, 'video_vsync = "false"').replace(/^audio_latency.*$/m, "audio_latency = " + (light ? 128 : 64)) +
+        'rewind_enable = "false"\nrun_ahead_enabled = "false"\nvideo_shader_enable = "false"\nvideo_force_aspect = "false"\ninput_remapping_directory = "/remaps"\n' +
         'input_remap_binds_enable = "true"\nauto_remaps_enable = "true"\n' +
         (light ? 'audio_resampler = "nearest"\n' : "");
     };
@@ -1089,12 +1090,15 @@
       e.disks = {}; e.disksMenu = document.createElement("div");
       e.handleDisksResize = e.changeDiskOption = function () {};
     };
-    // Memory Card: a nossa cópia manda (a pasta do EmulatorJS é dividida com outros sites da mesma origem)
+    // Memory Card: cópia nossa (a pasta do EmulatorJS é dividida com outros sites da mesma origem)
     e.on("saveDatabaseLoaded", function (FS) {
       var dir = "/data/saves/PCSX-ReARMed", path = dir + "/" + baseOf(e.config.gameUrl.name || "") + ".srm";
-      if (!card || !card.byteLength) return;
+      // vale o mais novo: a cópia só entra se o da pasta sumiu ou é mais antigo
+      var data = card && (card.data || card), when = (card && card.time) || 0;
+      if (!data || !data.byteLength) return;
+      try { if (+new Date(FS.stat(path).mtime) >= when) return; } catch (x) { /* sumiu */ }
       try { FS.mkdir(dir); } catch (x) {}
-      try { FS.writeFile(path, new Uint8Array(card)); } catch (x) { console.warn(x); }
+      try { FS.writeFile(path, new Uint8Array(data)); } catch (x) { console.warn(x); }
     });
     var err0 = e.startGameError;
     e.startGameError = function (m) { err0.call(e, m); fail("O emulador não iniciou: " + m); };
@@ -1137,7 +1141,7 @@
     if (cardSum !== undefined) Conquistas.unlock("card");
     cardSum = h;
     var d = cardData();
-    return dbPut("card:" + gameKey(state.current), d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength))["catch"](function (e) { console.warn("Memory Card:", e); });
+    return dbPut("card:" + gameKey(state.current), { time: Date.now(), data: d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) })["catch"](function (e) { console.warn("Memory Card:", e); });
   }
 
   // ---------------- BIOS: HLE (padrão), OpenBIOS ou arquivo do seu console ----------------
@@ -1331,24 +1335,72 @@
   }
   window.addEventListener("resize", fitPlayer);
 
+  // Quanto tempo o emulador gasta por quadro: mede cada volta do laço dele
+  var busy = 0;
+  (function () {
+    var raf = window.requestAnimationFrame;
+    if (!raf) return;
+    window.requestAnimationFrame = function (f) {
+      return raf.call(window, function (t) {
+        var a = performance.now();
+        try { f(t); } finally { busy += performance.now() - a; }
+      });
+    };
+  })();
+  // Clock do processador do PS1 (o emulador gasta quase tudo nele). Em aparelho lento desce
+  // um degrau por vez até o jogo andar na velocidade certa. "auto" é o original.
+  var CLOCKS = ["auto", "50", "44", "38", "34", "30"], clockIdx = 0;
+  function clockMode() { return store("playweb.clock") || "sozinho"; }
+  function clockKey() { return "playweb.clk." + gameKey(state.current); }
+  function clockInit() {
+    var m = clockMode();
+    if (m !== "sozinho") { clockIdx = Math.max(0, CLOCKS.indexOf(m)); return CLOCKS[clockIdx]; }
+    // começa um degrau acima do último: se o aparelho estiver mais folgado, melhora
+    clockIdx = perfLight() ? Math.max(0, Math.min(CLOCKS.length - 1, +store(clockKey()) || 0) - 1) : 0;
+    return CLOCKS[clockIdx];
+  }
+  function setClock(i) {
+    clockIdx = i;
+    try { gm().setVariable("pcsx_rearmed_psxclock", CLOCKS[i]); } catch (e) {}
+  }
+  function clockText() {
+    var m = clockMode(), n = CLOCKS[clockIdx];
+    if (m !== "sozinho") return m === "auto" ? "original" : "reduzido " + clockIdx + " de 5";
+    return "automático" + (n === "auto" ? "" : " (reduzido " + clockIdx + " de 5)");
+  }
   var fpsTimer = null;
   function startFps() {
     clearInterval(fpsTimer);
     var el = $("fps");
-    el.hidden = !showFps();
-    if (el.hidden) return;
-    var last = null, lastT = 0, lastD = 0;
+    el.hidden = !showFps() || !!state.remote;
+    if (state.remote) return;
+    var last = null, lastT = 0, lastB = 0, slow = 0, capped = 0, calm = performance.now() + 5000;
     fpsTimer = setInterval(function () {
       if (!E.ready()) return;
       var n = 0; try { n = E.frames(); } catch (e) { return; }
-      var t = performance.now();
-      if (last !== null && state.view === "game") {
-        var fps = (n - last) * 1000 / (t - lastT);
-        var extra = "";
-        el.textContent = Math.round(fps) + " FPS" + (fps < 47 ? " · lento" : "") + extra;
-        el.className = "fps " + (fps >= 57 ? "ok" : fps >= 45 ? "mid" : "bad");
+      var t = performance.now(), b = busy;
+      if (state.view !== "game" || document.hidden) { last = null; calm = Math.max(calm, t + 2000); return; }
+      if (last !== null && n > last) {
+        var fps = (n - last) * 1000 / (t - lastT), ms = (b - lastB) / (n - last);
+        if (!el.hidden) {
+          el.textContent = Math.round(fps) + " FPS · " + Math.round(ms) + " ms";
+          el.className = "fps " + (fps >= 57 ? "ok" : fps >= 45 ? "mid" : "bad");
+        }
+        if (t > calm && !state.turbo) {
+          slow = fps < 47 && ms > 11 ? slow + 1 : 0;
+          capped = fps < 47 && ms <= 11 ? capped + 1 : 0;
+          if (slow >= 2 && clockMode() === "sozinho" && perfLight() && clockIdx < CLOCKS.length - 1) {
+            setClock(Math.min(CLOCKS.length - 1, clockIdx + (ms > 24 ? 2 : 1)));   // muito lento: dois degraus
+            store(clockKey(), String(clockIdx));
+            slow = 0; calm = t + 1500;
+          }
+          if (capped === 8 && !state.avisoCap) {
+            state.avisoCap = true;
+            toast("O navegador está limitando os quadros. Desligue a economia de energia do celular e do Chrome.", 7000);
+          }
+        }
       }
-      last = n; lastT = t;
+      last = n; lastT = t; lastB = b;
     }, 1000);
   }
 
@@ -1401,6 +1453,7 @@
     $("menu-title").textContent = state.current ? (mcn ? cleanTitle(mcn).title : state.current.title) : "Pausado";
     $("turbo-state").textContent = state.turbo ? "ligada" : "desligada";
     $("perf-state").textContent = PERF_NAMES[perfMode()];
+    $("clock-state").textContent = clockText();
     $("crtf-state").textContent = crtForce() + "%";
     $("png-state").textContent = state.ownFilter ? "meu PNG" : "padrão";
     $("ana-state").textContent = state.analog ? "analógico" : "direcional";
@@ -1531,7 +1584,7 @@
     var act = menuItems()[state.menuFocus].getAttribute("data-act");
     var key = "state:" + state.biosMode + ":" + gameKey(state.current);
     if (act === "resume") return closeMenu();
-    if (state.remote && /^(save|load|turbo|restart|perf|disc|analog|invite|pair)$/.test(act)) { toast("Só quem criou a partida pode mudar isso", 2800); return; }
+    if (state.remote && /^(save|load|turbo|restart|perf|clock|disc|analog|invite|pair)$/.test(act)) { toast("Só quem criou a partida pode mudar isso", 2800); return; }
     if (act === "disc") {
       var nd = (gm().getCurrentDisk() + 1) % discCount;
       gm().setCurrentDisk(nd);
@@ -1565,9 +1618,16 @@
     }
     if (act === "restart") { E.restart(); closeMenu(); return; }
     if (act === "invite") { netInvite(); return; }
+    if (act === "clock") {
+      var cm = ["sozinho"].concat(CLOCKS), ck = cm[(cm.indexOf(clockMode()) + 1) % cm.length];
+      store("playweb.clock", ck);
+      setClock(ck === "sozinho" ? (perfLight() ? +store(clockKey()) || 0 : 0) : CLOCKS.indexOf(ck));
+      $("clock-state").textContent = clockText();
+      return;
+    }
     if (act === "perf") {
       var next = { max: "leve", leve: "normal", normal: "max" }[perfMode()];
-      try { localStorage.setItem("playweb.perf", next); } catch (e) {}
+      try { localStorage.setItem("playweb.perf2", next); } catch (e) {}
       try { localStorage.setItem("playweb.autostart", gameKey(state.current)); } catch (e) {}
       $("perf-state").textContent = PERF_NAMES[next];
       return exitGame("Reabrindo em " + PERF_NAMES[next] + "…");
