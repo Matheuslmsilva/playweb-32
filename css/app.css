@@ -234,7 +234,6 @@ kbd.key-dot { min-width: 1.2rem; width: 1.2rem; height: 1.2rem; padding: 0; bord
 /* ---------- Modo leve e FPS ---------- */
 #stage { width: 100%; height: 100%; }
 #game.light #stage { position: absolute; width: 640px; height: 480px; -webkit-transform-origin: 0 0; transform-origin: 0 0; }
-#game.max #stage { width: 320px; height: 240px; }
 #game.light canvas { image-rendering: pixelated; }
 .fps { position: absolute; top: 1.2rem; right: 1.4rem; z-index: 5; font: 700 1.1rem/1 ui-monospace, monospace;
   padding: 0.4rem 0.7rem; border-radius: 0.4rem; background: rgba(0,0,0,0.6); color: #fff; }
@@ -738,3 +737,17 @@ body.is-touch .overlay { overflow: auto; }
   :root { font-size: 11.5px; } .top { padding: 8px 20px 4px; } .corner, .hints, .details { display: none !important; } .brand h1 { font-size: 1.4rem; } .status { display: none; }
   .side-menu { width: 200px; } .overlay { -webkit-align-items: flex-start; align-items: flex-start; overflow: auto; } .panel { margin: 8px auto; } kbd { display: none; } .side-help { display: none; }
 }
+
+/* ---------- perfis de tela ---------- */
+.crt { right: auto; bottom: auto; overflow: visible; }
+.crt:after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: inherit;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(0,0,0,0.38) 100%); }
+#crt-l { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: inherit; }
+body.p-nova .crt:after { display: none; }
+#launcher { box-sizing: border-box; } .side-menu { position: relative; }
+body.p-fire:not(.is-touch) .side-menu li { padding-top: 0.3rem; padding-bottom: 0.3rem; } body.p-fire:not(.is-touch) .side-menu { padding: 0.4rem; }
+/* Fire TV: nada animado nem borrado, e o foco bem visível para o direcional */
+body.p-fire *, body.p-fire *:before, body.p-fire *:after { -webkit-transition: none !important; transition: none !important; -webkit-animation: none !important; animation: none !important;
+  -webkit-filter: none !important; filter: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; text-shadow: none !important; }
+body.p-fire .tile.focused .cart, body.p-fire .side-menu.active li.focused, body.p-fire .menu-col li.focused, body.p-fire .net-btn.focused,
+body.p-fire #list-btns .focused { outline: 0.25rem solid #ffd23f !important; outline-offset: 0.1rem; }

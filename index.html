@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="css/app.css?v=202612271044">
+<link rel="stylesheet" href="css/app.css?v=202612271104">
 </head>
 <body>
 
@@ -88,7 +88,7 @@
 <!-- ============ JOGO ============ -->
 <section id="game" hidden>
   <div id="stage"><div id="player"></div><video id="remoto" autoplay playsinline webkit-playsinline hidden></video><canvas id="abertura" width="320" height="240" hidden></canvas></div>
-  <canvas id="crt" class="crt" hidden></canvas>
+  <div id="crt" class="crt" hidden><div id="crt-l"></div></div>
   <div id="fps" class="fps" hidden></div>
   <div id="net-badge" class="net-badge" hidden>ONLINE</div>
   <aside id="side-left" class="side-help left" hidden></aside>
@@ -137,10 +137,12 @@
         <li data-act="crt">TV de tubo: <b id="crt-state">ligado</b></li>
         <li data-act="crtf">Força do filtro: <b id="crtf-state">40%</b></li>
         <li data-act="png">Imagem do filtro: <b id="png-state">padrão</b></li>
-        <li data-act="touch">Controle na tela: <b id="touch-state">não</b></li>
-        <li data-act="full">Tela cheia</li>
+        <li data-act="touch" id="touch-item">Controle na tela: <b id="touch-state">não</b></li>
+        <li data-act="full" id="full-item">Tela cheia</li>
         <li data-act="clock">Clock do PS1: <b id="clock-state">automático</b></li>
-        <li data-act="perf">Desempenho: <b id="perf-state">velocidade máxima</b></li>
+        <li data-act="tela">Perfil: <b id="tela-state">Auto</b></li>
+        <li data-act="res" id="res-item" hidden>Nitidez: <b id="res-state">1x</b></li>
+        <li data-act="margem" id="mar-item" hidden>Margem da tela: <b id="mar-state">5%</b></li>
         <li data-act="fps">Mostrar FPS: <b id="fps-state">não</b></li>
       </ul></div>
     </div>
@@ -401,12 +403,12 @@
 <input id="png-input" type="file" accept="image/png" hidden>
 
 <script src="$WEBAPIS/webapis/webapis.js"></script>
-<script>window.PLAYWEB_V="202612271044";</script>
-<script src="js/compat.js?v=202612271044"></script>
-<script src="js/boot-screen.js?v=202612271044"></script>
-<script src="js/conquistas.js?v=202612271044"></script>
-<script src="js/drive-config.js?v=202612271044"></script>
-<script src="js/drive.js?v=202612271044"></script>
-<script src="js/app.js?v=202612271044"></script>
+<script>window.PLAYWEB_V="202612271104";</script>
+<script src="js/compat.js?v=202612271104"></script>
+<script src="js/boot-screen.js?v=202612271104"></script>
+<script src="js/conquistas.js?v=202612271104"></script>
+<script src="js/drive-config.js?v=202612271104"></script>
+<script src="js/drive.js?v=202612271104"></script>
+<script src="js/app.js?v=202612271104"></script>
 </body>
 </html>

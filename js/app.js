@@ -125,13 +125,48 @@
   var TV_LIKE = IS_TIZEN || /SMART-TV|Tizen|Web0S|NetCast|HbbTV|\bAFT|Silk|GoogleTV|Android TV/i.test(navigator.userAgent);
   var TOUCH = !TV_LIKE && (navigator.maxTouchPoints > 0 || "ontouchstart" in window) && !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
   // máximo = imagem 320x240 · leve = 640x480 · normal = tela inteira
-  var PERF_NAMES = { max: "velocidade máxima", leve: "equilibrado", normal: "qualidade máxima" };
-  function perfMode() {
-    var v = null;
-    try { v = localStorage.getItem("playweb.perf2"); } catch (e) {}
-    if (v && PERF_NAMES[v]) return v;
-    return TV_LIKE || TOUCH ? "max" : "normal";   // na TV e no celular começa no mais rápido
+  // ---- Perfis de tela: Auto / TV Antiga / TV Nova / Fire TV (localStorage "playweb.perfil") ----
+  // Todos usam a resolução original do jogo; muda o jeito de ampliar e o que vai por cima.
+  var PERFIS = {
+    antiga: { nome: "TV Antiga", crt: true, forca: 40, audio: 128, lados: true },
+    nova: { nome: "TV Nova", crt: true, forca: 15, audio: 96, lados: true },
+    fire: { nome: "Fire TV", crt: false, forca: 15, audio: 160, lados: false }
+  };
+  var IS_FIRE = /\bAFT[A-Z0-9]*\b|\bSilk\//.test(navigator.userAgent);
+  function perfilAuto() {
+    if (IS_FIRE) return "fire";
+    if (TOUCH) return "antiga";
+    var linhas = Math.round(Math.min(screen.width, screen.height) * (window.devicePixelRatio || 1));
+    var cr = /Chrome\/(\d+)/.exec(navigator.userAgent), tz = /Tizen (\d+)/.exec(navigator.userAgent);
+    if (linhas >= 2160) return "nova";
+    // a TV costuma informar 1080 linhas mesmo sendo 4K: decide pela idade do navegador
+    return TV_LIKE && ((tz && +tz[1] >= 6) || (cr && +cr[1] >= 90)) ? "nova" : "antiga";
   }
+  function perfilEscolhido() { var v = store("playweb.perfil"); return PERFIS[v] ? v : "auto"; }
+  function perfilId() { var v = perfilEscolhido(); return v === "auto" ? perfilAuto() : v; }
+  function perfil() { return PERFIS[perfilId()]; }
+  function perfilTexto() { var v = perfilEscolhido(); return v === "auto" ? "Auto (" + perfil().nome + ")" : perfil().nome; }
+  function setPerfil(v) {
+    store("playweb.perfil", v);
+    // o perfil traz os próprios ajustes: esquece os que foram mudados à mão no anterior
+    ["crt", "crtf", "side", "res"].forEach(function (k) { try { localStorage.removeItem("playweb." + k); } catch (e) {} });
+    aplicaPerfil();
+  }
+  function aplicaPerfil() {
+    var b = document.body, id = perfilId();
+    ["antiga", "nova", "fire"].forEach(function (k) { b.classList.toggle("p-" + k, k === id); });
+    var m = id === "fire" ? margem() : 0;
+    $("launcher").style.padding = m ? m + "vh " + m + "vw" : "";
+    fitPlayer();
+  }
+  var RES = ["1", "1.5", "2"], MARGENS = [0, 3, 5, 8];
+  // nitidez da imagem ampliada: só a TV Nova deixa subir
+  function resolucao() { var v = store("playweb.res"); return perfilId() === "nova" && RES.indexOf(v) >= 0 ? +v : 1; }
+  function margem() { var v = store("playweb.margem"); return v !== null && MARGENS.indexOf(+v) >= 0 ? +v : 5; }
+  function proximo(lista, v) { return lista[(lista.indexOf(v) + 1) % lista.length]; }
+  function trocaRes() { store("playweb.res", proximo(RES, String(resolucao()))); fitPlayer(); }
+  function trocaMargem() { store("playweb.margem", proximo(MARGENS, margem())); aplicaPerfil(); }
+
   // O core usa WebAssembly com SIMD e memória em bloco (Chrome 91+, TVs Samsung/LG de 2023 em diante,
   // Fire TV e Android TV atualizados). Sem isso, o aparelho ainda joga recebendo a imagem de outro.
   var RODA = (function () {
@@ -142,7 +177,8 @@
         W.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 5, 3, 1, 0, 1, 10, 22, 1, 20, 0, 65, 0, 65, 0, 65, 0, 252, 11, 0, 67, 0, 0, 128, 63, 252, 0, 192, 26, 11])));
     } catch (e) { return false; }
   })();
-  function perfLight() { return perfMode() !== "normal"; }
+  // aparelho fraco: som e imagem mais simples de calcular
+  function perfLight() { return TV_LIKE || TOUCH || perfilId() === "fire"; }
   function showFps() { try { return localStorage.getItem("playweb.fps") === "1"; } catch (e) { return false; } }
 
   function gameKey(g) { return g.name + "|" + (g.size || 0); }
@@ -363,11 +399,64 @@
         discs.push(new File([f.blob], nm));
       });
     }, Promise.resolve()).then(function () {
-      if (discs.length < 2) return { main: discs[0], extras: extras, discs: 1 };
+      if (discs.length < 2) {
+        var d0 = discs[0];
+        if (!d0 || extOf(d0.name) === "cue") return { main: d0, extras: extras, discs: 1 };
+        extras["/" + d0.name] = d0;      // .chd, .pbp e .iso também ficam fora da memória
+        return { main: new File(["/" + d0.name + "\n"], baseOf(d0.name) + ".m3u"), extras: extras, discs: 1 };
+      }
       discs.forEach(function (d) { extras["/" + d.name] = d; });
       var list = discs.map(function (d) { return "/" + d.name; }).join("\n") + "\n";
       return { main: new File([list], baseOf(discs[0].name).replace(DISC_RE, "") + ".m3u"), extras: extras, discs: discs.length };
     });
+  }
+
+  // O EmulatorJS copia o CD inteiro para a memória (até 700 MB). Aqui o disco fica no armazenamento
+  // do aparelho e o emulador recebe só os pedaços que pede; guardamos no máximo 6 MB por vez.
+  var PEDACO = 262144, GUARDA = 24;
+  function lePedaco(blob, n) {
+    var u = URL.createObjectURL(blob.slice(n * PEDACO, (n + 1) * PEDACO)), x = new XMLHttpRequest();
+    try {
+      x.open("GET", u, false);
+      x.overrideMimeType("text/plain; charset=x-user-defined");
+      x.send();
+    } finally { URL.revokeObjectURL(u); }
+    var t = x.responseText, a = new Uint8Array(t.length);
+    for (var i = 0; i < a.length; i++) a[i] = t.charCodeAt(i) & 255;
+    return a;
+  }
+  function podeLerAosPoucos(blob) {
+    try { return lePedaco(blob, 0).length === Math.min(PEDACO, blob.size); } catch (e) { return false; }
+  }
+  function discoAosPoucos(FS, path, blob) {
+    var tem = {}, ordem = [], indo = {}, node = FS.createFile("/", path.slice(1), {}, true, false), ops = {}, k;
+    function guarda(n, a) {
+      if (tem[n]) return;
+      tem[n] = a; ordem.push(n);
+      if (ordem.length > GUARDA) delete tem[ordem.shift()];
+    }
+    function adianta(n) {                 // já busca o próximo pedaço, sem travar o jogo
+      if (tem[n] || indo[n] || n * PEDACO >= blob.size) return;
+      indo[n] = 1;
+      readAsBuffer(blob.slice(n * PEDACO, (n + 1) * PEDACO)).then(function (b) { delete indo[n]; guarda(n, new Uint8Array(b)); }, function () { delete indo[n]; });
+    }
+    for (k in node.stream_ops) ops[k] = node.stream_ops[k];
+    ops.read = function (stream, buffer, offset, length, position) {
+      var feito = 0;
+      length = Math.min(length, blob.size - position);
+      while (feito < length) {
+        var pos = position + feito, n = Math.floor(pos / PEDACO), a = tem[n];
+        if (!a) { a = lePedaco(blob, n); guarda(n, a); }
+        var de = pos - n * PEDACO, q = Math.min(length - feito, a.length - de);
+        if (q <= 0) break;
+        buffer.set(a.subarray(de, de + q), offset + feito);
+        feito += q;
+        adianta(n + 1);
+      }
+      return Math.max(0, feito);
+    };
+    node.stream_ops = ops;
+    node.usedBytes = blob.size;
   }
 
   function dbGet(key) {
@@ -567,6 +656,7 @@
     { k: "pair", t: "Celular como controle", i: "📱", act: "pair" },
     { k: "net", t: "Jogar online", i: "🌐", act: "net" },
     { k: "ach", t: "Conquistas", i: "★", act: "ach" },
+    { k: "tela", t: "Perfil de tela", i: "📺", act: "tela" },
     { k: "bios", t: "BIOS", i: "⚙", act: "bios" },
     { k: "about", t: "Créditos e licenças", i: "ⓘ", act: "about" }
   ];
@@ -581,6 +671,7 @@
     pair: "Transforme o celular num controle de PlayStation. Até 2 celulares, um para cada jogador.",
     net: "Jogue com um amigo pela internet, com um código. Só quem cria a partida precisa ter o jogo. TV antiga também entra: ela recebe a imagem pronta.",
     ach: "Conquistas do player: primeiro jogo, primeiro save, maratona e outras. Ficam guardadas neste aparelho.",
+    tela: "Auto, TV Antiga, TV Nova ou Fire TV. Muda o tamanho, as linhas de TV de tubo e o som para o seu aparelho.",
     bios: "O jogo abre sem BIOS. Se algum travar, troque para a OpenBIOS ou use a BIOS do seu console.",
     about: "Projetos de código aberto que fazem o PLAYWEB 32 funcionar."
   };
@@ -715,6 +806,12 @@
     var tiles = $("grid").children, side = $("side-list").children;
     for (var s2 = 0; s2 < side.length; s2++) side[s2].classList.toggle("focused", state.focus !== -1 && state.zone === "side" && s2 === state.sideIdx);
     $("side").classList.toggle("active", state.zone === "side" && state.focus !== -1);
+    // menu mais alto que a tela: acompanha o item escolhido
+    var sf = state.zone === "side" && side[state.sideIdx], sm = $("side");
+    if (sf && !TOUCH) {
+      if (sf.offsetTop + sf.offsetHeight + 10 > sm.scrollTop + sm.clientHeight) sm.scrollTop = sf.offsetTop + sf.offsetHeight + 10 - sm.clientHeight;
+      else if (sf.offsetTop < sm.scrollTop + 10) sm.scrollTop = Math.max(0, sf.offsetTop - 10);
+    }
     if (state.focus === -1) {
       for (var j = 0; j < tiles.length; j++) tiles[j].classList.remove("focused");
       return;
@@ -795,6 +892,7 @@
     if (it.act === "drive") { openDrive(); return; }
     if (it.act === "wizard") { openWizard(); return; }
     if (it.act === "bios") { openBios(); return; }
+    if (it.act === "tela") { openTela(); return; }
     if (it.act === "about") { openAbout(); return; }
   }
 
@@ -1000,14 +1098,14 @@
       $("loading").hidden = true;
       $("launcher").hidden = true;
       $("game").hidden = false;
-      var light = perfLight(), max = perfMode() === "max";
-      $("game").classList.toggle("light", light);
-      $("game").classList.toggle("max", max);
+      var light = perfLight(), max = light;
+      $("game").classList.add("light");
+      nat = [320, 240];
       fitPlayer();
 
       // abertura própria (com BIOS do console aparece a dela)
       var fim = Promise.resolve();
-      if (bios.mode !== "local" && window.TelaAbertura) {
+      if (bios.mode !== "local" && perfilId() !== "fire" && window.TelaAbertura) {
         var cv = $("abertura");
         cv.hidden = false;
         abertura = TelaAbertura.tocar(cv, { duracao: 4200, mudo: false });
@@ -1023,7 +1121,13 @@
       window.EJS_player = "#player";
       window.EJS_core = "pcsx_rearmed";
       window.EJS_gameUrl = disc.main;
-      window.EJS_externalFiles = disc.extras;
+      var naMemoria = {};
+      discos = {};
+      Object.keys(disc.extras).forEach(function (k) {
+        var f = disc.extras[k];
+        if (f.size > 1048576 && podeLerAosPoucos(f)) discos[k] = f; else naMemoria[k] = f;
+      });
+      window.EJS_externalFiles = naMemoria;
       window.EJS_gameName = "ps1-web-player";
       window.EJS_pathtodata = "data/";
       window.EJS_language = "pt-BR";
@@ -1066,6 +1170,7 @@
   }
 
   // depois que o EmulatorJS carregou, antes de o core iniciar
+  var discos = {};
   function prepareEmu(light, max, card) {
     var e = emu(), GM = window.EJS_GameManager.prototype, cfg0 = GM.getRetroArchCfg;
     var opts = {
@@ -1080,7 +1185,7 @@
     GM.getRetroArchCfg = function () {
       // DualShock nas duas portas (o padrão do EmulatorJS é o controle digital, sem analógicos)
       this.writeFile("/remaps/PCSX-ReARMed/PCSX-ReARMed.rmp", 'input_libretro_device_p1 = "517"\ninput_libretro_device_p2 = "517"\n');
-      return cfg0.call(this).replace(/^video_vsync.*$/m, 'video_vsync = "false"').replace(/^audio_latency.*$/m, "audio_latency = " + (light ? 128 : 64)) +
+      return cfg0.call(this).replace(/^video_vsync.*$/m, 'video_vsync = "false"').replace(/^audio_latency.*$/m, "audio_latency = " + perfil().audio) +
         'rewind_enable = "false"\nrun_ahead_enabled = "false"\nvideo_shader_enable = "false"\nvideo_force_aspect = "false"\ninput_remapping_directory = "/remaps"\n' +
         'input_remap_binds_enable = "true"\nauto_remaps_enable = "true"\n' +
         (light ? 'audio_resampler = "nearest"\n' : "");
@@ -1092,6 +1197,7 @@
     };
     // Memory Card: cópia nossa (a pasta do EmulatorJS é dividida com outros sites da mesma origem)
     e.on("saveDatabaseLoaded", function (FS) {
+      Object.keys(discos).forEach(function (k) { discoAosPoucos(FS, k, discos[k]); });
       var dir = "/data/saves/PCSX-ReARMed", path = dir + "/" + baseOf(e.config.gameUrl.name || "") + ".srm";
       // vale o mais novo: a cópia só entra se o da pasta sumiu ou é mais antigo
       var data = card && (card.data || card), when = (card && card.time) || 0;
@@ -1203,6 +1309,17 @@
       }, "O arquivo da BIOS fica só neste aparelho.");
     });
   }
+  function openTela() {
+    openList("Perfil de tela", "O jogo sempre roda na resolução original. O perfil muda como a imagem é ampliada, o filtro e o som.", function () {
+      var e = perfilEscolhido(), out = [["auto", "Auto: " + PERFIS[perfilAuto()].nome + " neste aparelho"], ["antiga", "TV Antiga: linhas e moldura de tubo"], ["nova", "TV Nova: altura inteira, linhas discretas"], ["fire", "Fire TV: o mais leve, sem efeitos"]].map(function (x) {
+        return { t: x[1], on: e === x[0], f: function () { setPerfil(x[0]); paintListBox(); listStatus("Perfil " + perfilTexto() + " ✓", "ok"); } };
+      });
+      if (perfilId() === "nova") out.push({ t: "Nitidez da imagem: " + String(resolucao()).replace(".", ",") + "x", f: function () { trocaRes(); paintListBox(); } });
+      if (perfilId() === "fire") out.push({ t: "Margem da tela: " + margem() + "%", f: function () { trocaMargem(); paintListBox(); } });
+      out.push({ t: "Voltar", f: closeList });
+      return out;
+    }, "Também dá para trocar dentro do jogo, no menu.");
+  }
   function openAbout() {
     var link = function (t, u) { return { t: t, f: function () { window.open(u, "_blank"); } }; };
     openList("Créditos e licenças", "PLAYWEB 32 é software livre (GNU GPL-3.0), sem garantia. Nenhum jogo ou BIOS comercial acompanha o projeto. Sem vínculo com fabricantes de consoles.", function () {
@@ -1223,61 +1340,72 @@
 
   // Modo leve: o emulador desenha numa tela pequena (640x480) e a TV amplia.
   // Isso tira muito trabalho da placa de vídeo da TV.
-  function crtOn() { try { return localStorage.getItem("playweb.crt") !== "0"; } catch (e) { return true; } }
+  function crtOn() { var v = store("playweb.crt"); return v === null ? perfil().crt : v !== "0"; }
 
+  var nat = [320, 240];       // tamanho em que o jogo está desenhando agora
+  // acompanha o jogo: muitos mudam para 512x240 ou 640x480 nos menus e nos vídeos
+  function segueNativo() {
+    var w = 0, h = 0;
+    try { w = gm().getVideoDimensions("width"); h = gm().getVideoDimensions("height"); } catch (e) { return; }
+    if (!(w >= 200 && w <= 768 && h >= 160 && h <= 600)) return;
+    if (w === nat[0] && h === nat[1]) return;
+    nat = [w, h];
+    fitPlayer();
+  }
+  var stageKey = "";
   function fitPlayer() {
-    var vw = window.innerWidth, vh = window.innerHeight, crt = crtOn();
-    // área 4:3 centralizada onde o jogo aparece (menor com o filtro, para caber a moldura do tubo)
-    var port = vh > vw, room = crt && !TOUCH ? 0.9 : 1;
+    var vw = window.innerWidth, vh = window.innerHeight, crt = crtOn(), id = perfilId();
+    // área 4:3 centralizada. TV Nova: altura inteira. TV Antiga: folga para a moldura. Fire TV: margem de segurança.
+    var port = vh > vw, room = id === "fire" ? 1 - 2 * margem() / 100 : id === "antiga" && crt && !TOUCH ? 0.9 : 1;
     var gw = Math.min(vw * room, vh * room * 4 / 3), gh = gw * 3 / 4;
     var gx = Math.round((vw - gw) / 2), gy = port ? Math.round(Math.min(64, (vh - gh) / 2)) : Math.round((vh - gh) / 2);
+    gw = Math.round(gw); gh = Math.round(gh);
 
     var pl = $("stage");
-    if (state.remote) {
-      pl.style.transform = "";
-      pl.style.position = "absolute";
-      pl.style.left = gx + "px"; pl.style.top = gy + "px";
-      pl.style.width = Math.round(gw) + "px"; pl.style.height = Math.round(gh) + "px";
-    } else if ($("game").classList.contains("light")) {
-      pl.style.width = pl.style.height = "";
-      var W = pl.offsetWidth || 640, H = pl.offsetHeight || 480, k = gh / H;
-      pl.style.transform = "scale(" + k + ")";
-      pl.style.left = Math.round((vw - W * k) / 2) + "px";
-      pl.style.top = gy + "px";
+    pl.style.position = "absolute";
+    pl.style.left = gx + "px"; pl.style.top = gy + "px";
+    if ($("game").classList.contains("light")) {
+      // o emulador desenha no tamanho original e a placa de vídeo só amplia
+      var k = online() ? Math.max(resolucao(), 2) : resolucao();
+      var W = Math.round(nat[0] * k), H = Math.round(nat[1] * k), sk = W + "x" + H;
+      pl.style.width = W + "px"; pl.style.height = H + "px";
+      pl.style.transform = "scale(" + gw / W + "," + gh / H + ")";
+      if (sk !== stageKey) { stageKey = sk; setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 0); }
     } else {
       pl.style.transform = "";
-      pl.style.position = "absolute";
-      pl.style.left = gx + "px"; pl.style.top = gy + "px";
-      pl.style.width = Math.round(gw) + "px"; pl.style.height = Math.round(gh) + "px";
+      pl.style.width = gw + "px"; pl.style.height = gh + "px";
     }
 
-    // Filtro de TV de tubo: uma imagem pronta, desenhada uma vez só, colada por cima do jogo
-    var el = $("crt");
+    // Filtro de TV: só CSS, parado por cima do jogo, sem gastar processador
+    var el = $("crt"), ln = $("crt-l");
     el.hidden = !crt;
     $("game").classList.toggle("crt-on", crt);
-    if (crt) buildCrt(el, vw, vh, gx, gy, Math.round(gw), Math.round(gh));
-    placeSides(gx, Math.round(gw), vw);
+    if (crt) {
+      var dpr = window.devicePixelRatio || 1;
+      var p = Math.max(2, Math.round(gh * dpr / 240)) / dpr;       // uma linha escura por linha do jogo, em pixels inteiros
+      el.style.left = gx + "px"; el.style.top = gy + "px"; el.style.width = gw + "px"; el.style.height = gh + "px";
+      if (id === "antiga") {
+        var b = Math.round(vh * 0.019);
+        el.style.borderRadius = Math.round(gh * 0.045) + "px";
+        el.style.boxShadow = "inset 0 0 " + Math.round(gh * 0.05) + "px rgba(0,0,0,0.55), 0 0 0 " + (b - 3) + "px #0d0c10, 0 0 0 " + b + "px #2b2831, 0 0 0 " + (b + 4) + "px #121116";
+      } else { el.style.borderRadius = "0"; el.style.boxShadow = "none"; }
+      ln.style.opacity = crtForce() / 100;
+      ln.style.backgroundImage = crtUrl ? "url(" + crtUrl + ")" :
+        "repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) " + p * 0.55 + "px, #000 " + p * 0.55 + "px, #000 " + p + "px)";
+      ln.style.backgroundSize = crtUrl ? "100% 100%" : "auto";
+    }
+    placeSides(gx, gw, vw);
   }
 
-  function roundRectPath(c, x, y, w, h, r) {
-    c.beginPath();
-    c.moveTo(x + r, y);
-    c.arcTo(x + w, y, x + w, y + h, r);
-    c.arcTo(x + w, y + h, x, y + h, r);
-    c.arcTo(x, y + h, x, y, r);
-    c.arcTo(x, y, x + w, y, r);
-    c.closePath();
-  }
-
-  // imagem do filtro: a padrão ou um PNG seu
-  var crtImg = null, FORCES = [15, 25, 40, 60, 80, 100];
-  function crtForce() { var v = +store("playweb.crtf"); return FORCES.indexOf(v) >= 0 ? v : 40; }
+  // imagem do filtro: as linhas do perfil ou um PNG seu
+  var crtUrl = "", FORCES = [15, 25, 40, 60, 80, 100];
+  function crtForce() { var v = +store("playweb.crtf"); return FORCES.indexOf(v) >= 0 ? v : perfil().forca; }
   function loadCrtImg() {
     return dbGet("filtro")["catch"](function () { return null; }).then(function (b) {
       state.ownFilter = !!b;
-      var im = new Image();
-      im.onload = function () { crtImg = im; crtKey = ""; fitPlayer(); };
-      im.src = b ? URL.createObjectURL(b) : "assets/overlays/crt-ps1-overlay.png";
+      if (crtUrl) URL.revokeObjectURL(crtUrl);
+      crtUrl = b ? URL.createObjectURL(b) : "";
+      fitPlayer();
     });
   }
   $("png-input").addEventListener("change", function (e) {
@@ -1286,53 +1414,6 @@
     if (f.type !== "image/png") { toast("Escolha uma imagem .png", 2500); return; }
     dbPut("filtro", f).then(loadCrtImg).then(function () { toast("Filtro trocado ✓", 2000); openMenu(); });
   });
-
-  var crtKey = "";
-  function buildCrt(cv, vw, vh, gx, gy, gw, gh) {
-    var key = [vw, vh, gx, gy, gw, gh, crtForce(), crtImg ? crtImg.src.slice(-40) : ""].join("x");
-    if (key === crtKey) return;          // já está pronta para este tamanho
-    crtKey = key;
-    cv.width = vw; cv.height = vh;
-    var c = cv.getContext("2d");
-    var r = Math.round(gh * 0.045);      // cantos arredondados do tubo
-    var b = Math.round(vh * 0.019);      // espessura da moldura
-
-    // fundo preto + moldura de plástico
-    c.fillStyle = "#000"; c.fillRect(0, 0, vw, vh);
-    roundRectPath(c, gx - b - 4, gy - b - 4, gw + 2 * b + 8, gh + 2 * b + 8, r + b + 4); c.fillStyle = "#121116"; c.fill();
-    roundRectPath(c, gx - b, gy - b, gw + 2 * b, gh + 2 * b, r + b); c.fillStyle = "#2b2831"; c.fill();
-    roundRectPath(c, gx - b + 3, gy - b + 3, gw + 2 * b - 6, gh + 2 * b - 6, r + b - 3); c.fillStyle = "#0d0c10"; c.fill();
-
-    // abre o buraco da tela
-    c.save();
-    roundRectPath(c, gx, gy, gw, gh, r);
-    c.globalCompositeOperation = "destination-out";
-    c.fill();
-    c.restore();
-
-    // tudo daqui para baixo fica só dentro da tela
-    c.save();
-    roundRectPath(c, gx, gy, gw, gh, r);
-    c.clip();
-
-    // filtro PNG (linhas de varredura): sempre do tamanho exato da tela do jogo
-    if (crtImg) { c.globalAlpha = crtForce() / 100; c.drawImage(crtImg, gx, gy, gw, gh); c.globalAlpha = 1; }
-    // vinheta (bordas do tubo mais escuras)
-    var vg = c.createRadialGradient(gx + gw / 2, gy + gh / 2, gh * 0.45, gx + gw / 2, gy + gh / 2, gh * 0.85);
-    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.5)");
-    c.fillStyle = vg; c.fillRect(gx, gy, gw, gh);
-    // sombra interna da borda do vidro
-    for (var k = 0; k < 14; k++) {
-      roundRectPath(c, gx + k, gy + k, gw - 2 * k, gh - 2 * k, Math.max(2, r - k));
-      c.strokeStyle = "rgba(0,0,0," + (0.42 * (1 - k / 14)).toFixed(3) + ")";
-      c.lineWidth = 2; c.stroke();
-    }
-    // reflexo suave no vidro
-    var gl = c.createRadialGradient(gx + gw * 0.28, gy + gh * 0.18, 0, gx + gw * 0.28, gy + gh * 0.18, gh * 0.45);
-    gl.addColorStop(0, "rgba(255,255,255,0.06)"); gl.addColorStop(1, "rgba(255,255,255,0)");
-    c.fillStyle = gl; c.fillRect(gx, gy, gw, gh);
-    c.restore();
-  }
   window.addEventListener("resize", fitPlayer);
 
   // Quanto tempo o emulador gasta por quadro: mede cada volta do laço dele
@@ -1356,7 +1437,7 @@
     var m = clockMode();
     if (m !== "sozinho") { clockIdx = Math.max(0, CLOCKS.indexOf(m)); return CLOCKS[clockIdx]; }
     // começa um degrau acima do último: se o aparelho estiver mais folgado, melhora
-    clockIdx = perfLight() ? Math.max(0, Math.min(CLOCKS.length - 1, +store(clockKey()) || 0) - 1) : 0;
+    clockIdx = Math.max(0, Math.min(CLOCKS.length - 1, +store(clockKey()) || 0) - 1);
     return CLOCKS[clockIdx];
   }
   function setClock(i) {
@@ -1379,6 +1460,7 @@
       if (!E.ready()) return;
       var n = 0; try { n = E.frames(); } catch (e) { return; }
       var t = performance.now(), b = busy;
+      if (!state.remote) segueNativo();
       if (state.view !== "game" || document.hidden) { last = null; calm = Math.max(calm, t + 2000); return; }
       if (last !== null && n > last) {
         var fps = (n - last) * 1000 / (t - lastT), ms = (b - lastB) / (n - last);
@@ -1389,7 +1471,10 @@
         if (t > calm && !state.turbo) {
           slow = fps < 47 && ms > 11 ? slow + 1 : 0;
           capped = fps < 47 && ms <= 11 ? capped + 1 : 0;
-          if (slow >= 2 && clockMode() === "sozinho" && perfLight() && clockIdx < CLOCKS.length - 1) {
+          if (slow >= 2 && resolucao() > 1) {
+            store("playweb.res", "1"); fitPlayer(); slow = 0; calm = t + 1500;
+            toast("O jogo ficou lento: voltei a imagem para 1x.", 3500);
+          } else if (slow >= 2 && clockMode() === "sozinho" && clockIdx < CLOCKS.length - 1) {
             setClock(Math.min(CLOCKS.length - 1, clockIdx + (ms > 24 ? 2 : 1)));   // muito lento: dois degraus
             store(clockKey(), String(clockIdx));
             slow = 0; calm = t + 1500;
@@ -1452,7 +1537,10 @@
     var mcn = state.current ? coverName(state.current) : null;
     $("menu-title").textContent = state.current ? (mcn ? cleanTitle(mcn).title : state.current.title) : "Pausado";
     $("turbo-state").textContent = state.turbo ? "ligada" : "desligada";
-    $("perf-state").textContent = PERF_NAMES[perfMode()];
+    $("tela-state").textContent = perfilTexto();
+    $("res-state").textContent = String(resolucao()).replace(".", ",") + "x"; $("res-item").hidden = perfilId() !== "nova" || !!state.remote;
+    $("mar-state").textContent = margem() + "%"; $("mar-item").hidden = perfilId() !== "fire";
+    $("touch-item").hidden = !TOUCH; $("full-item").hidden = TV_LIKE;
     $("clock-state").textContent = clockText();
     $("crtf-state").textContent = crtForce() + "%";
     $("png-state").textContent = state.ownFilter ? "meu PNG" : "padrão";
@@ -1468,6 +1556,13 @@
     paintMenu();
   }
 
+  function pintaTela() {
+    var f = state.menuFocus, it = menuItems()[f];
+    openMenu();
+    var l = menuItems();
+    for (var i = 0; i < l.length; i++) if (l[i] === it) f = i;
+    state.menuFocus = f; paintMenu();
+  }
   function closeMenu() {
     $("menu").hidden = true;
     state.view = "game";
@@ -1584,7 +1679,7 @@
     var act = menuItems()[state.menuFocus].getAttribute("data-act");
     var key = "state:" + state.biosMode + ":" + gameKey(state.current);
     if (act === "resume") return closeMenu();
-    if (state.remote && /^(save|load|turbo|restart|perf|clock|disc|analog|invite|pair)$/.test(act)) { toast("Só quem criou a partida pode mudar isso", 2800); return; }
+    if (state.remote && /^(save|load|turbo|restart|res|clock|disc|analog|invite|pair)$/.test(act)) { toast("Só quem criou a partida pode mudar isso", 2800); return; }
     if (act === "disc") {
       var nd = (gm().getCurrentDisk() + 1) % discCount;
       gm().setCurrentDisk(nd);
@@ -1621,17 +1716,13 @@
     if (act === "clock") {
       var cm = ["sozinho"].concat(CLOCKS), ck = cm[(cm.indexOf(clockMode()) + 1) % cm.length];
       store("playweb.clock", ck);
-      setClock(ck === "sozinho" ? (perfLight() ? +store(clockKey()) || 0 : 0) : CLOCKS.indexOf(ck));
+      setClock(ck === "sozinho" ? +store(clockKey()) || 0 : CLOCKS.indexOf(ck));
       $("clock-state").textContent = clockText();
       return;
     }
-    if (act === "perf") {
-      var next = { max: "leve", leve: "normal", normal: "max" }[perfMode()];
-      try { localStorage.setItem("playweb.perf2", next); } catch (e) {}
-      try { localStorage.setItem("playweb.autostart", gameKey(state.current)); } catch (e) {}
-      $("perf-state").textContent = PERF_NAMES[next];
-      return exitGame("Reabrindo em " + PERF_NAMES[next] + "…");
-    }
+    if (act === "tela") { setPerfil(proximo(["auto", "antiga", "nova", "fire"], perfilEscolhido())); pintaTela(); return; }
+    if (act === "res") { trocaRes(); $("res-state").textContent = String(resolucao()).replace(".", ",") + "x"; return; }
+    if (act === "margem") { trocaMargem(); $("mar-state").textContent = margem() + "%"; return; }
     if (act === "side") {
       try { localStorage.setItem("playweb.side", sideOn() ? "0" : "1"); } catch (e) {}
       $("side-state").textContent = sideOn() ? "sim" : "não";
@@ -3615,7 +3706,7 @@
     ["dpad", "Direcional"], ["B", "Normalmente pular ou confirmar"], ["A", "Normalmente voltar ou atacar"], ["Y", "Ação"], ["X", "Ação"],
     ["L", "Ombro esquerdo"], ["R", "Ombro direito"], ["L2", "Gatilho esquerdo"], ["R2", "Gatilho direito"], ["Start", "Começar / pausar"], ["Select", "Select"]];
 
-  function sideOn() { try { return localStorage.getItem("playweb.side") !== "0"; } catch (e) { return true; } }
+  function sideOn() { var v = store("playweb.side"); return v === null ? perfil().lados : v !== "0"; }
 
   var PS_CHIP = { A: ["ps-o", "○"], B: ["ps-x", "✕"], X: ["ps-t", "△"], Y: ["ps-s", "□"] };
   function btnChip(b) {
@@ -3950,6 +4041,7 @@
     Conquistas.onUnlock = showAch;
     if (window.Drive) Drive.looksPs1 = function (n) { return !!findCover(cleanTitle(n).title); };
     if (TOUCH) document.body.className += " is-touch";
+    aplicaPerfil();
     loadCrtImg();
     setupTouch();
     paintGreeting();

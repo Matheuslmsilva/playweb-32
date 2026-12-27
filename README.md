@@ -21,9 +21,25 @@ Quem cria a partida roda o jogo e transmite imagem e som; quem entra com o códi
 
 Usa o servidor público e gratuito do PeerJS para juntar os dois pelo código. Depois a conexão é direta, e um pode descobrir o endereço IP do outro: compartilhe o código só com quem conhece. Algumas redes de celular bloqueiam a conexão direta.
 
+## Perfis de tela
+
+Em **Perfil de tela** (menu ao lado) ou no menu do jogo. A escolha fica no `localStorage`, chave `playweb.perfil` (`auto`, `antiga`, `nova`, `fire`).
+
+| Perfil | Tamanho | Por cima do jogo | Som |
+|---|---|---|---|
+| TV Antiga | 4:3 com moldura de tubo | linhas (40%) e vinheta | folga de 128 ms |
+| TV Nova | 4:3 na altura inteira | linhas discretas (15%) | 96 ms |
+| Fire TV | 4:3 com margem de 0 a 8% | nada | 160 ms |
+
+- **Auto** escolhe pelo aparelho: Fire TV, tela 4K ou TV de navegador recente, e o resto.
+- O jogo é desenhado no tamanho original (320x240, 512x240, 640x480...) e a placa de vídeo amplia com `image-rendering: pixelated`. O filtro é só CSS.
+- **Nitidez** 1x, 1,5x e 2x (TV Nova) muda o tamanho da imagem ampliada, não o 3D do jogo.
+- **Clock do PS1: automático** reduz o processador emulado quando o aparelho não acompanha. Se um jogo ficar arrastado, escolha *original*.
+- O disco não vai para a memória: o emulador lê pedaços de 256 KB direto do armazenamento. O `.7z` só é aberto uma vez, ao adicionar.
+
 ## Qual TV serve
 
-- **Roda sozinha:** navegador com WebAssembly SIMD (Chrome 91 ou mais novo), como TVs Samsung e LG de 2023 em diante e Fire TV ou Android TV atualizados. Se ficar lento, use **Desempenho: velocidade máxima** no menu do jogo.
+- **Roda sozinha:** navegador com WebAssembly SIMD (Chrome 91 ou mais novo), como TVs Samsung e LG de 2023 em diante e Fire TV ou Android TV atualizados. Se ficar lento, escolha o perfil **Fire TV**.
 - **TV mais antiga:** abra o jogo no PC ou celular, escolha **Convidar amigo**, marque **A outra tela joga como: Jogador 1** e entre na TV com o código. A TV precisa ter WebRTC.
 
 ## Saves e BIOS
