@@ -8,7 +8,7 @@ Player web de PlayStation 1 para TV, PC e celular, com a mesma tela do [SNES TV]
 
 Aceita `.7z`, `.zip`, `.chd`, `.pbp`, `.iso` e `.cue` com os `.bin`. O pacote é aberto uma vez e o jogo fica salvo no aparelho.
 
-- **Abrir arquivos…**: escolhe do próprio aparelho. Jogo de vários discos: selecione todos juntos.
+- **Abrir arquivos…**: escolhe do próprio aparelho. Pode escolher o `.cue` e o `.bin` juntos ou um de cada vez. Jogo de vários discos: selecione todos juntos.
 - **Adicionar jogo**: na TV, leia o QR Code com o celular e mande os arquivos.
 - **Google Drive**: mostra os jogos do seu Drive (só leitura) e baixa na hora de jogar. `.7z`, `.zip` e `.iso` só aparecem se o nome parecer o de um jogo de PlayStation; um `.cue` precisa dos `.bin` na mesma pasta.
 - **Pen drive**: só no app instalado na TV Samsung.

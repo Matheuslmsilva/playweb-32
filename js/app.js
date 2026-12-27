@@ -288,7 +288,8 @@
     var errs = [];
     return expand(list, errs).then(function (files) { return groupLoose(files, errs); });
   }
-  function groupLoose(files, errs) {
+  // hold (só em "Abrir arquivos"): guarda aqui as partes de um jogo ainda incompleto
+  function groupLoose(files, errs, hold) {
     var used = {}, sets = [];
     var cues = files.filter(function (f) { return extOf(f.name) === "cue"; });
     return cues.reduce(function (p, cue) {
@@ -298,12 +299,15 @@
           var f = files.filter(function (x) { return x.name.toLowerCase() === n.toLowerCase(); })[0];
           if (f) { used[f.name] = 1; got.push(f); } else miss.push(n);
         });
-        if (miss.length) errs.push(cue.name + " precisa de: " + miss.join(", ") + ". Selecione o .cue e todos os .bin juntos.");
+        if (miss.length && hold) { got.forEach(function (f) { hold.push(f); }); hold.miss = miss; }
+        else if (miss.length) errs.push(cue.name + " precisa de: " + miss.join(", ") + ". Selecione o .cue e todos os .bin juntos.");
         else sets.push({ main: cue.name, files: got });
       });
     }, Promise.resolve()).then(function () {
       var soltos = files.filter(function (f) { return isBin(f.name) && !used[f.name]; });
-      if (soltos.length > 1 && /track\s*\d+/i.test(soltos[0].name)) errs.push("São várias faixas .bin sem o .cue. Selecione também o arquivo .cue.");
+      if (hold && soltos.length && /track\s*\d+/i.test(soltos[0].name) && !(soltos.length === 1 && soltos[0].again)) {
+        soltos.forEach(function (f) { hold.push(f); }); hold.cue = 1;
+      } else if (soltos.length > 1 && /track\s*\d+/i.test(soltos[0].name)) errs.push("São várias faixas .bin sem o .cue. Selecione também o arquivo .cue.");
       else soltos.forEach(function (f) { sets.push({ main: f.name, files: [f] }); });
       files.forEach(function (f) { if (/^(chd|pbp|iso)$/.test(extOf(f.name))) sets.push({ main: f.name, files: [f] }); });
       // discos do mesmo jogo viram um item só
@@ -808,13 +812,43 @@
     e.target.value = "";
     addFiles(files);
   });
+  // .cue escolhido depois: procura o .bin dele entre os jogos já salvos
+  function savedBins(files, velhos) {
+    return files.filter(function (f) { return extOf(f.name) === "cue"; }).reduce(function (p, cue) {
+      return p.then(function () { return readAsText(cue.blob); }).then(function (txt) {
+        return cueBins(txt).reduce(function (q, n) {
+          return q.then(function () {
+            if (files.some(function (f) { return f.name.toLowerCase() === n.toLowerCase(); })) return;
+            return romsAll().then(function (l) {
+              var g = l.filter(function (x) { return x.files && x.files.length === 1 && x.name.toLowerCase() === n.toLowerCase(); })[0];
+              if (g) return romsFiles(g).then(function (fs) { files.push(fs[0]); velhos.push(g); });
+            });
+          });
+        }, Promise.resolve());
+      });
+    }, Promise.resolve())["catch"](function (e) { console.warn(e); });
+  }
   function addFiles(list) {
     var files = list.filter(function (f) { return ROM_EXT.test(f.name); })
       .map(function (f) { return { name: f.name, size: f.size, blob: f }; });
     if (!files.length) { toast("Nenhum jogo .7z / .zip / .chd / .pbp / .iso / .cue nos arquivos escolhidos", 3500); return; }
     if (files.length === 1 && files[0].size === 524288 && extOf(files[0].name) === "bin") { biosFile(files[0].blob); openBios(); return; }
     if (files.some(function (f) { return isPack(f.name); })) { state.view = "loading"; showLoading({ title: cleanTitle(files[0].name).title, name: "" }, "Abrindo o pacote…"); }
-    groupFiles(files).then(function (r) {
+    var errs = [], hold = [], velhos = [], loose;
+    expand(files, errs).then(function (l) {
+      // junta com o que já tinha sido escolhido antes (no celular se escolhe um arquivo por vez)
+      loose = l;
+      (state.wait || []).forEach(function (w) {
+        var same = loose.filter(function (f) { return f.name === w.name; })[0];
+        if (same) same.again = true; else loose.push(w);
+      });
+      return savedBins(loose, velhos);
+    }).then(function () { return groupLoose(loose, errs, hold); }).then(function (r) {
+      state.wait = hold;
+      if (hold.length && !errs.length) {
+        errs.push(hold.miss ? "Guardei esta parte. Agora toque em Abrir arquivos e escolha: " + hold.miss.slice(0, 2).join(", ") + (hold.miss.length > 2 ? " e mais " + (hold.miss.length - 2) : "")
+          : "Guardei esta parte. Agora toque em Abrir arquivos e escolha o .cue deste jogo.");
+      }
       if (state.view === "loading") { state.view = "launcher"; $("loading").hidden = true; }
       if (r.errs.length) toast(r.errs[0], 7000);
       if (!r.games.length) return;
@@ -825,6 +859,14 @@
       r.games.reduce(function (p, g) {
         return p.then(function () { return romsPut(g); })["catch"](function (err) { console.warn(err); fails++; });
       }, Promise.resolve()).then(function () {
+        // o .bin que estava salvo sozinho virou parte do jogo completo: leva o Memory Card e tira o repetido
+        if (fails || !velhos.length || !one) return;
+        return velhos.reduce(function (p, v) {
+          return p.then(function () { return dbGet("card:" + gameKey(v)); })
+            .then(function (c) { if (c) return dbPut("card:" + gameKey(one), c); })
+            .then(function () { return romsDel(v); });
+        }, Promise.resolve())["catch"](function (e) { console.warn(e); });
+      }).then(function () {
         $("loading").hidden = true;
         state.view = "launcher";
         if (fails) toast("Sem espaço para guardar" + (one ? ": o jogo abre agora, mas não fica salvo" : " " + fails + " jogo(s)"), 4500);
